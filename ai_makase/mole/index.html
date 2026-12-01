@@ -11,14 +11,14 @@ h1{font-size:22px;margin:14px 0 4px}#hud{font-size:20px;font-weight:800}
 button{font-size:20px;font-weight:800;padding:10px 26px;border-radius:14px;border:0;background:#FF8C5A;color:#0F111A}
 </style></head><body>
 <h1>もぐらたたき</h1><div id="hud">スコア <span id="sc">0</span>　残り <span id="tm">20</span>秒</div>
-<div id="grid"></div><button id="go">スタート</button>
+<div id="res" style="font-size:26px;font-weight:900;color:#7EE0A8;min-height:32px"></div><div id="grid"></div><button id="go">スタート</button>
 <script>
-const g=document.getElementById('grid');let score=0,left=20,timer,pop;
+const g=document.getElementById('grid');let score=0,left=20,timer,pop,run=false;
 for(let i=0;i<9;i++){const h=document.createElement('div');h.className='hole';h.innerHTML='<div class="mole"></div>';
- h.onpointerdown=()=>{if(h.classList.contains('up')){score++;h.classList.add('hit');document.getElementById('sc').textContent=score;}};g.appendChild(h);}
+ h.onpointerdown=()=>{if(run&&h.classList.contains('up')&&!h.classList.contains('hit')){score++;h.classList.add('hit');document.getElementById('sc').textContent=score;}};g.appendChild(h);}
 const holes=[...document.querySelectorAll('.hole')];
 function up(){const h=holes[Math.floor(Math.random()*9)];h.classList.add('up');setTimeout(()=>h.classList.remove('up','hit'),700);}
-document.getElementById('go').onclick=()=>{score=0;left=20;document.getElementById('sc').textContent=0;
+document.getElementById('go').onclick=()=>{run=true;document.getElementById('res').textContent='';score=0;left=20;document.getElementById('sc').textContent=0;
  clearInterval(timer);clearInterval(pop);pop=setInterval(up,600);
- timer=setInterval(()=>{left--;document.getElementById('tm').textContent=left;if(left<=0){clearInterval(timer);clearInterval(pop);alert('おわり！ スコア '+score);}},1000);};
+ timer=setInterval(()=>{left--;document.getElementById('tm').textContent=left;if(left<=0){run=false;clearInterval(timer);clearInterval(pop);document.getElementById('res').textContent='おわり！ スコア '+score;}},1000);};
 </script></body></html>
