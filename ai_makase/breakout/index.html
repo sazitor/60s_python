@@ -7,7 +7,7 @@
 <style>
   html,body { margin:0; height:100%; background:#0F111A; color:#F2F3F7; font-family:sans-serif; }
   body { display:flex; align-items:center; justify-content:center; }
-  canvas { background:#1A1D2B; border-radius:16px; }
+  canvas { background:#1A1D2B; border-radius:16px; touch-action:none; }
 </style>
 </head>
 <body>
@@ -16,35 +16,83 @@
   const cv = document.getElementById("c"), ctx = cv.getContext("2d");
   const W = cv.width, H = cv.height;
   const paddle = { x: W / 2 - 50, y: H - 40, w: 100, h: 14 };
-  const ball = { x: W / 2, y: H - 60, r: 8, vx: 4, vy: -4 };
-  const bricks = [];
-  for (let r = 0; r < 5; r++) for (let c = 0; c < 8; c++)
-    bricks.push({ x: 12 + c * 57, y: 60 + r * 26, w: 52, h: 20, alive: true });
+  let ball, bricks, score = 0, lives = 3, state = "ready";
+  const COLORS = ["#FF6B6B", "#FF8C5A", "#FFD84A", "#6EE7A0", "#78C8BE"];
+
+  function makeBricks() {
+    bricks = [];
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 8; c++)
+      bricks.push({ x: 12 + c * 57, y: 60 + r * 26, w: 52, h: 20, alive: true, color: COLORS[r], pts: (5 - r) * 10 });
+  }
+  function resetBall() { ball = { x: paddle.x + paddle.w / 2, y: paddle.y - 10, r: 8, vx: 0, vy: 0, stuck: true }; }
+  function launch() { if (!ball.stuck) return; const a = -Math.PI / 2 + (Math.random() - 0.5) * 0.8; ball.vx = Math.cos(a) * 6; ball.vy = Math.sin(a) * 6; ball.stuck = false; }
+  makeBricks(); resetBall();
 
   let left = false, right = false;
-  addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") left = true; if (e.key === "ArrowRight") right = true; });
+  addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") left = true; if (e.key === "ArrowRight") right = true;
+    if (e.key === " " || e.key === "Enter") press();
+  });
   addEventListener("keyup", (e) => { if (e.key === "ArrowLeft") left = false; if (e.key === "ArrowRight") right = false; });
+  function pointer(e) { const r = cv.getBoundingClientRect(); paddle.x = (e.clientX - r.left) * (W / r.width) - paddle.w / 2; }
+  cv.addEventListener("pointermove", pointer);
+  cv.addEventListener("pointerdown", (e) => { pointer(e); press(); });
+  function press() {
+    if (state === "ready") { state = "play"; launch(); }
+    else if (state === "play") launch();
+    else if (state === "over" || state === "clear") { score = 0; lives = 3; makeBricks(); resetBall(); state = "ready"; }
+  }
 
   function update() {
-    if (left) paddle.x -= 7;
-    if (right) paddle.x += 7;
+    if (left) paddle.x -= 8;
+    if (right) paddle.x += 8;
+    paddle.x = Math.max(0, Math.min(W - paddle.w, paddle.x));
+    if (ball.stuck) { ball.x = paddle.x + paddle.w / 2; ball.y = paddle.y - ball.r - 2; return; }
     ball.x += ball.vx; ball.y += ball.vy;
-    if (ball.x < 0 || ball.x > W) ball.vx *= -1;
-    if (ball.y < 0) ball.vy *= -1;
-    // パドル
-    if (ball.y + ball.r > paddle.y && ball.x > paddle.x && ball.x < paddle.x + paddle.w) ball.vy *= -1;
-    // ブロック
-    for (const b of bricks) {
-      if (b.alive && ball.x > b.x && ball.x < b.x + b.w && ball.y > b.y && ball.y < b.y + b.h) { b.alive = false; ball.vy *= -1; }
+    if (ball.x - ball.r < 0) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); }
+    if (ball.x + ball.r > W) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx); }
+    if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); }
+    // パドル：当たった位置で角度を変える
+    if (ball.vy > 0 && ball.y + ball.r >= paddle.y && ball.y + ball.r <= paddle.y + paddle.h + ball.vy &&
+        ball.x >= paddle.x - ball.r && ball.x <= paddle.x + paddle.w + ball.r) {
+      const hit = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+      const sp = Math.hypot(ball.vx, ball.vy);
+      const a = hit * 1.0;
+      ball.vx = sp * Math.sin(a); ball.vy = -sp * Math.cos(a);
+      ball.y = paddle.y - ball.r;
     }
+    // ブロック：円と四角の当たり判定
+    for (const b of bricks) {
+      if (!b.alive) continue;
+      const nx = Math.max(b.x, Math.min(ball.x, b.x + b.w)), ny = Math.max(b.y, Math.min(ball.y, b.y + b.h));
+      const dx = ball.x - nx, dy = ball.y - ny;
+      if (dx * dx + dy * dy <= ball.r * ball.r) {
+        b.alive = false; score += b.pts;
+        if (Math.abs(dx) > Math.abs(dy)) ball.vx *= -1; else ball.vy *= -1;
+        break;
+      }
+    }
+    if (ball.y - ball.r > H) {
+      lives--;
+      if (lives <= 0) state = "over"; else resetBall();
+    }
+    if (bricks.every((b) => !b.alive)) state = "clear";
   }
+
   function draw() {
     ctx.clearRect(0, 0, W, H);
+    for (const b of bricks) if (b.alive) { ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h); }
     ctx.fillStyle = "#FF8C5A"; ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
     ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fillStyle = "#F2F3F7"; ctx.fill();
-    for (const b of bricks) if (b.alive) { ctx.fillStyle = "#78C8BE"; ctx.fillRect(b.x, b.y, b.w, b.h); }
+    ctx.fillStyle = "#F2F3F7"; ctx.font = "bold 20px sans-serif";
+    ctx.textAlign = "left"; ctx.fillText("SCORE " + score, 14, 32);
+    ctx.textAlign = "right"; ctx.fillText("♥".repeat(Math.max(0, lives)), W - 14, 32);
+    ctx.textAlign = "center";
+    if (state === "ready") { ctx.font = "bold 26px sans-serif"; ctx.fillText("タップ / スペースでスタート", W / 2, H / 2 + 60); }
+    if (state === "over") { ctx.font = "bold 48px sans-serif"; ctx.fillStyle = "#FF6B6B"; ctx.fillText("GAME OVER", W / 2, H / 2 + 60); }
+    if (state === "clear") { ctx.font = "bold 48px sans-serif"; ctx.fillStyle = "#6EE7A0"; ctx.fillText("CLEAR!", W / 2, H / 2 + 60); }
   }
-  function loop() { update(); draw(); requestAnimationFrame(loop); }
+  function loop() { if (state === "play") update(); else if (ball.stuck) { paddle.x = Math.max(0, Math.min(W - paddle.w, paddle.x)); ball.x = paddle.x + paddle.w / 2; } draw(); requestAnimationFrame(loop); }
   loop();
 </script>
 </body>
