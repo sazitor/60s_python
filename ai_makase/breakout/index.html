@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ブロック崩し｜AIに任せてみた</title>
+<meta name="description" content="毒舌AIマカセが4分38秒で作り、AIのミューズが素材を作ったブロック崩し">
 <style>
   html,body { margin:0; height:100%; background:#0F111A; color:#F2F3F7; font-family:sans-serif; }
   body { display:flex; align-items:center; justify-content:center; }
@@ -18,6 +19,14 @@
   const paddle = { x: W / 2 - 50, y: H - 40, w: 100, h: 14, wideUntil: 0 };
   let best = 0; try { best = +localStorage.getItem('breakout_best') || 0; } catch (e) {}
   let balls = [], bricks = [], items = [], parts = [], score = 0, lives = 3, stage = 0, state = "ready", frame = 0;
+  // ---- Museが作った素材 ----
+  const IMG = {}; const load = (k, src) => { const i = new Image(); i.src = src; IMG[k] = i; };
+  ["red","orange","yellow","green","cyan","purple","silver"].forEach((c) => load("b_" + c, "assets/block_" + c + ".png"));
+  load("paddle", "assets/paddle.png"); load("ball", "assets/ball.png"); load("multi", "assets/item_multi.png"); load("wide", "assets/item_wide.png");
+  [1, 2, 3].forEach((n) => load("bg" + n, "assets/bg" + n + ".jpg"));
+  const ok = (k) => IMG[k] && IMG[k].complete && IMG[k].naturalWidth > 0;
+  const BLOCK_IMG = ["b_red", "b_orange", "b_yellow", "b_green", "b_cyan", "b_purple"];
+  const bgm = new Audio("assets/bgm.mp3"); bgm.loop = true; bgm.volume = 0.35;
   const COLORS = ["#FF6B6B", "#FF8C5A", "#FFD84A", "#6EE7A0", "#78C8BE", "#A98CFF"];
   // ステージの形（1=ブロック、2=硬いブロック）
   const STAGES = [
@@ -31,7 +40,7 @@
     STAGES[stage].forEach((row, r) => [...row].forEach((ch, c) => {
       if (ch === "0") return;
       const hard = ch === "2";
-      bricks.push({ x: 12 + c * 57, y: 60 + r * 26, w: 52, h: 20, hp: hard ? 2 : 1, color: hard ? "#9AA0B8" : COLORS[r % COLORS.length], pts: hard ? 30 : 10 });
+      bricks.push({ x: 12 + c * 57, y: 60 + r * 26, w: 52, h: 20, hp: hard ? 2 : 1, color: hard ? "#9AA0B8" : COLORS[r % COLORS.length], img: hard ? "b_silver" : BLOCK_IMG[r % BLOCK_IMG.length], pts: hard ? 30 : 10 });
     }));
   }
   function newBall() { balls = [{ x: paddle.x + paddle.w / 2, y: paddle.y - 10, r: 8, vx: 0, vy: 0, stuck: true }]; }
@@ -58,7 +67,7 @@
   cv.addEventListener("pointermove", pointer);
   cv.addEventListener("pointerdown", (e) => { pointer(e); press(); });
   function press() {
-    if (state === "ready") { state = "play"; launch(); }
+    if (state === "ready") { state = "play"; launch(); try { bgm.play(); } catch (e) {} }
     else if (state === "play") launch();
     else if (state === "stageclear") { stage++; makeBricks(); newBall(); items = []; state = "play"; launch(); }
     else if (state === "over" || state === "clear") { score = 0; lives = 3; stage = 0; makeBricks(); newBall(); items = []; state = "ready"; }
@@ -134,20 +143,30 @@
 
   function draw() {
     ctx.clearRect(0, 0, W, H);
-    for (const b of bricks) if (b.hp > 0) { ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h); }
+    if (ok("bg" + (stage + 1))) ctx.drawImage(IMG["bg" + (stage + 1)], 0, 0, W, H);
+    for (const b of bricks) if (b.hp > 0) {
+      if (ok(b.img)) { ctx.globalAlpha = b.color === "#D6D9E6" ? 0.55 : 1; ctx.drawImage(IMG[b.img], b.x, b.y, b.w, b.h); ctx.globalAlpha = 1; }
+      else { ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h); }
+    }
     for (const p of parts) { ctx.globalAlpha = p.life / 30; ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, 4, 4); } ctx.globalAlpha = 1;
-    for (const it of items) { ctx.fillStyle = it.kind === "multi" ? "#A98CFF" : "#6EE7A0"; ctx.beginPath(); ctx.arc(it.x, it.y, 11, 0, Math.PI * 2); ctx.fill();
+    for (const it of items) { if (ok(it.kind)) { ctx.drawImage(IMG[it.kind], it.x - 24, it.y - 13, 48, 27); continue; } ctx.fillStyle = it.kind === "multi" ? "#A98CFF" : "#6EE7A0"; ctx.beginPath(); ctx.arc(it.x, it.y, 11, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#141620"; ctx.font = "bold 13px sans-serif"; ctx.textAlign = "center"; ctx.fillText(it.kind === "multi" ? "×3" : "↔", it.x, it.y + 5); }
-    ctx.fillStyle = "#FF8C5A"; ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
-    for (const ball of balls) { ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fillStyle = "#F2F3F7"; ctx.fill(); }
+    if (ok("paddle")) ctx.drawImage(IMG.paddle, paddle.x - 6, paddle.y - 5, paddle.w + 12, paddle.h + 10);
+    else { ctx.fillStyle = "#FF8C5A"; ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h); }
+    for (const ball of balls) {
+      if (ok("ball")) ctx.drawImage(IMG.ball, ball.x - ball.r * 2, ball.y - ball.r * 2, ball.r * 4, ball.r * 4);
+      else { ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fillStyle = "#F2F3F7"; ctx.fill(); }
+    }
+    ctx.fillStyle = "rgba(10,12,20,0.72)"; ctx.fillRect(0, 0, W, 56);
     ctx.fillStyle = "#F2F3F7"; ctx.font = "bold 20px sans-serif";
     ctx.textAlign = "left"; ctx.fillText("SCORE " + score, 14, 32);
     ctx.textAlign = "center"; ctx.fillText("STAGE " + (stage + 1), W / 2, 32);
     ctx.font = "bold 13px sans-serif"; ctx.fillStyle = "#9AA0B8"; ctx.textAlign = "left"; ctx.fillText("BEST " + best, 14, 50); ctx.fillStyle = "#F2F3F7"; ctx.font = "bold 20px sans-serif";
     ctx.textAlign = "right"; ctx.fillText("♥".repeat(Math.max(0, lives)), W - 14, 32);
     ctx.textAlign = "center";
+    if (state !== "play") { ctx.fillStyle = "rgba(10,12,20,0.55)"; ctx.fillRect(0, H / 2 - 30, W, 150); ctx.fillStyle = "#F2F3F7"; }
     if (state === "ready") {
-      ctx.font = "bold 16px sans-serif"; ctx.fillStyle = "#FF8C5A"; ctx.fillText("AIが1時間で作った", W / 2, H / 2 + 10);
+      ctx.font = "bold 16px sans-serif"; ctx.fillStyle = "#FF8C5A"; ctx.fillText("AIが4分38秒で作った", W / 2, H / 2 + 10);
       ctx.font = "bold 40px sans-serif"; ctx.fillStyle = "#F2F3F7"; ctx.fillText("ブロック崩し", W / 2, H / 2 + 56);
       ctx.font = "bold 20px sans-serif"; ctx.fillStyle = "#9AA0B8"; ctx.fillText("タップ / スペースでスタート", W / 2, H / 2 + 96);
     }
