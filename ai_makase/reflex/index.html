@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>反射神経ゲーム｜AIに任せてみた #3</title>
+<meta name="description" content="毒舌AIマカセが41秒で作った反射神経ゲーム。合図が出たらタップ。0.1秒未満はフライング。">
+<style>
+  :root { --bg:#0F111A; --panel:#1A1D2B; --line:#2E3246; --makase:#FF8C5A; --good:#6EE7A0; --danger:#FF6B6B; --text:#F2F3F7; --dim:#9AA0B8; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif; overscroll-behavior:none; }
+  body { display:flex; flex-direction:column; align-items:center; }
+  header { text-align:center; padding:18px 16px 6px; }
+  .badge { display:inline-block; border:2px solid var(--line); background:var(--panel); border-radius:30px; padding:3px 16px; font-weight:900; font-size:14px; }
+  .badge b { color:var(--makase); }
+  h1 { margin:10px 0 0; font-size:26px; font-weight:900; }
+  #pad { width:min(92vw,520px); flex:1; max-height:520px; min-height:300px; margin:14px 0; border-radius:28px;
+    border:3px solid var(--line); background:var(--panel); display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; cursor:pointer; user-select:none; touch-action:manipulation; transition:background .08s, border-color .08s; padding:16px; }
+  #pad.wait { background:#2A1F1C; border-color:var(--makase); }
+  #pad.go { background:#13392A; border-color:var(--good); }
+  #pad.fly { background:#3A1A1E; border-color:var(--danger); }
+  #big { font-size:clamp(28px,9vw,44px); font-weight:900; line-height:1.2; }
+  #sub { margin-top:10px; font-size:18px; color:var(--dim); font-weight:700; }
+  #time { font-family:"DejaVu Sans Mono",Menlo,monospace; font-size:72px; font-weight:700; }
+  .go #big { color:var(--good); } .fly #big { color:var(--danger); } .wait #big { color:var(--makase); }
+  .row { width:min(92vw,520px); display:flex; gap:10px; }
+  .card { flex:1; min-width:0; background:var(--panel); border:2px solid var(--line); border-radius:18px; padding:10px 14px; }
+  .card .l { font-size:13px; color:var(--dim); font-weight:700; }
+  .card .v { font-family:"DejaVu Sans Mono",Menlo,monospace; font-size:clamp(15px,4.6vw,24px); white-space:nowrap; font-weight:700; }
+  #makase { width:min(92vw,520px); display:flex; align-items:flex-end; gap:10px; margin:12px 0 8px; }
+  #face { width:56px; height:56px; border-radius:16px; background:var(--makase); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  #face span { width:40px; height:30px; border-radius:8px; background:#FAF8F2; display:block; position:relative; }
+  #face span::before, #face span::after { content:""; position:absolute; top:12px; width:10px; height:3px; background:#141620; border-radius:2px; }
+  #face span::before { left:7px; } #face span::after { right:7px; }
+  #say { background:#2A1F1C; border:3px solid var(--makase); border-radius:18px; border-bottom-left-radius:4px; padding:10px 14px; font-weight:700; font-size:16px; line-height:1.4; }
+  footer { font-size:12px; color:var(--dim); padding:4px 16px 18px; text-align:center; line-height:1.6; }
+  footer a { color:var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <div class="badge">AIに任せてみた <b>#3</b></div>
+  <h1>反射神経ゲーム</h1>
+</header>
+
+<div id="pad" role="button" tabindex="0" aria-live="polite">
+  <div id="big">タップでスタート</div>
+  <div id="sub">オレンジ → 緑になったらすぐタップ！</div>
+</div>
+
+<div class="row">
+  <div class="card"><div class="l">今回</div><div class="v" id="last">-</div></div>
+  <div class="card"><div class="l">自己ベスト</div><div class="v" id="best">-</div></div>
+  <div class="card"><div class="l">マカセ</div><div class="v" style="color:var(--danger);font-size:clamp(13px,3.8vw,18px)">フライング</div></div>
+</div>
+
+<div id="makase"><div id="face"><span></span></div><div id="say">人間の反射神経、測ってあげます。合図の前に押したらフライングですよ。</div></div>
+
+<footer>
+  毒舌AI「マカセ」が41秒で作ったゲームのブラウザ版です（PCはEnter・スペースでもOK）<br>
+  <a href="https://github.com/sazitor/60s_python/blob/main/ai_makase/03_reflex_game.py">Python版のコード</a> ／ YouTube「60秒AIラボ」
+</footer>
+
+<script>
+  const pad = document.getElementById("pad"), big = document.getElementById("big"), sub = document.getElementById("sub");
+  const say = document.getElementById("say"), lastEl = document.getElementById("last"), bestEl = document.getElementById("best");
+  let state = "idle", timer = null, t0 = 0, best = null;
+  try { const b = parseFloat(localStorage.getItem("reflex_best")); if (b > 0) best = b; } catch (e) {}
+  const fmt = (s) => s.toFixed(3) + "s";
+  const show = () => { bestEl.textContent = best ? fmt(best) : "-"; };
+  show();
+
+  function comment(t) {
+    if (t < 0.2) return "……人間にしては上出来です。認めたくないですが。";
+    if (t < 0.25) return "なかなかですね。ワタシのフライングよりはマシです。";
+    if (t < 0.35) return "平均的な人間です。非効率ですね。";
+    return "寝てました？ もう一回どうぞ。";
+  }
+  function setPad(cls, b, s) { pad.className = cls; big.innerHTML = b; sub.textContent = s; }
+
+  function start() {
+    state = "wait";
+    setPad("wait", "待って……", "緑になるまで押さないで");
+    timer = setTimeout(() => {
+      state = "go"; t0 = performance.now();
+      setPad("go", "今だ！タップ！", "");
+    }, 2000 + Math.random() * 2000);
+  }
+  function hit() {
+    if (state === "idle" || state === "done") { start(); return; }
+    if (state === "wait") {
+      clearTimeout(timer); state = "done";
+      setPad("fly", "フライング！", "タップでもう一回");
+      lastEl.textContent = "フライング";
+      say.textContent = "合図の前に押しましたね。……ワタシと同じです。";
+      return;
+    }
+    if (state === "go") {
+      const t = (performance.now() - t0) / 1000; state = "done";
+      if (t < 0.1) {
+        setPad("fly", "フライング！", "0.1秒未満は人間には無理です");
+        lastEl.textContent = "フライング";
+        say.textContent = "0.1秒未満は予測押しです。ワタシの修正コードはごまかせません。";
+        return;
+      }
+      setPad("", '<span id="time">' + t.toFixed(3) + '</span><span style="font-size:30px">秒</span>', "タップでもう一回");
+      lastEl.textContent = fmt(t);
+      if (!best || t < best) { best = t; try { localStorage.setItem("reflex_best", String(t)); } catch (e) {} show(); say.textContent = (t < 0.35 ? "自己ベスト更新。" : "") + comment(t); }
+      else say.textContent = comment(t);
+    }
+  }
+  pad.addEventListener("pointerdown", (e) => { e.preventDefault(); hit(); });
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat) return;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); hit(); }
+  });
+</script>
+</body>
+</html>
