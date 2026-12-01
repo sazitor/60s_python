@@ -7,7 +7,7 @@
 <style>
   html,body { margin:0; height:100%; background:#0F111A; color:#F2F3F7; font-family:sans-serif; }
   body { display:flex; align-items:center; justify-content:center; }
-  canvas { background:#1A1D2B; border-radius:16px; touch-action:none; }
+  canvas { background:#1A1D2B; border-radius:16px; touch-action:none; width:min(96vw, calc(96vh * 0.75)); height:auto; }
 </style>
 </head>
 <body>
@@ -16,6 +16,7 @@
   const cv = document.getElementById("c"), ctx = cv.getContext("2d");
   const W = cv.width, H = cv.height;
   const paddle = { x: W / 2 - 50, y: H - 40, w: 100, h: 14, wideUntil: 0 };
+  let best = 0; try { best = +localStorage.getItem('breakout_best') || 0; } catch (e) {}
   let balls = [], bricks = [], items = [], parts = [], score = 0, lives = 3, stage = 0, state = "ready", frame = 0;
   const COLORS = ["#FF6B6B", "#FF8C5A", "#FFD84A", "#6EE7A0", "#78C8BE", "#A98CFF"];
   // ステージの形（1=ブロック、2=硬いブロック）
@@ -63,6 +64,16 @@
     else if (state === "over" || state === "clear") { score = 0; lives = 3; stage = 0; makeBricks(); newBall(); items = []; state = "ready"; }
   }
 
+  // 真上・真横に飛び続けないように角度を補正
+  function fixAngle(b) {
+    const sp = Math.hypot(b.vx, b.vy); if (sp === 0) return;
+    let a = Math.atan2(b.vy, b.vx);
+    const minV = 0.35, minH = 0.2;               // sin/cos の最小値
+    let sx = Math.cos(a), sy = Math.sin(a);
+    if (Math.abs(sy) < minV) sy = Math.sign(sy || -1) * minV;
+    if (Math.abs(sx) < minH) sx = Math.sign(sx || (Math.random() < 0.5 ? -1 : 1)) * minH;
+    const n = Math.hypot(sx, sy); b.vx = sx / n * sp; b.vy = sy / n * sp;
+  }
   function burst(x, y, color) { for (let i = 0; i < 8; i++) parts.push({ x, y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, life: 30, color }); }
 
   function update() {
@@ -83,7 +94,7 @@
         const sp = Math.min(Math.hypot(ball.vx, ball.vy) * 1.02, speed() + 3);   // 少しずつ速くなる
         const a = Math.max(-1.1, Math.min(1.1, hit * 1.1));
         ball.vx = sp * Math.sin(a); ball.vy = -sp * Math.cos(a);
-        ball.y = paddle.y - ball.r; tone(520);
+        fixAngle(ball); ball.y = paddle.y - ball.r; tone(520);
       }
       for (const b of bricks) {
         if (b.hp <= 0) continue;
@@ -106,7 +117,7 @@
       if (it.y > paddle.y && it.y < paddle.y + paddle.h + 10 && it.x > paddle.x && it.x < paddle.x + paddle.w) {
         it.got = true; tone(1320, 0.12, "triangle", 0.08);
         if (it.kind === "wide") paddle.wideUntil = frame + 60 * 10;
-        else { const src = balls.find((b) => !b.stuck) || balls[0]; for (const s of [-0.5, 0.5]) { const sp = Math.hypot(src.vx, src.vy) || speed(); const a = Math.atan2(src.vy || -1, src.vx) + s; balls.push({ x: src.x, y: src.y, r: 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, stuck: false }); } }
+        else { const src = balls.find((b) => !b.stuck) || balls[0]; for (const s of [-0.5, 0.5]) { const sp = Math.hypot(src.vx, src.vy) || speed(); const a = Math.atan2(src.vy || -1, src.vx) + s; const nb = { x: src.x, y: src.y, r: 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, stuck: false }; fixAngle(nb); balls.push(nb); } }
       }
     }
     items = items.filter((it) => !it.got && it.y < H + 20);
@@ -115,6 +126,7 @@
       lives--; tone(110, 0.4, "sawtooth", 0.06);
       if (lives <= 0) state = "over"; else newBall();
     }
+    if (score > best) { best = score; try { localStorage.setItem('breakout_best', String(best)); } catch (e) {} }
     if (bricks.every((b) => b.hp <= 0)) { state = stage < STAGES.length - 1 ? "stageclear" : "clear"; tone(1046, 0.3, "triangle", 0.08); }
     for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.life--; }
     parts = parts.filter((p) => p.life > 0);
@@ -131,9 +143,14 @@
     ctx.fillStyle = "#F2F3F7"; ctx.font = "bold 20px sans-serif";
     ctx.textAlign = "left"; ctx.fillText("SCORE " + score, 14, 32);
     ctx.textAlign = "center"; ctx.fillText("STAGE " + (stage + 1), W / 2, 32);
+    ctx.font = "bold 13px sans-serif"; ctx.fillStyle = "#9AA0B8"; ctx.textAlign = "left"; ctx.fillText("BEST " + best, 14, 50); ctx.fillStyle = "#F2F3F7"; ctx.font = "bold 20px sans-serif";
     ctx.textAlign = "right"; ctx.fillText("♥".repeat(Math.max(0, lives)), W - 14, 32);
     ctx.textAlign = "center";
-    if (state === "ready") { ctx.font = "bold 26px sans-serif"; ctx.fillText("タップ / スペースでスタート", W / 2, H / 2 + 60); }
+    if (state === "ready") {
+      ctx.font = "bold 16px sans-serif"; ctx.fillStyle = "#FF8C5A"; ctx.fillText("AIが1時間で作った", W / 2, H / 2 + 10);
+      ctx.font = "bold 40px sans-serif"; ctx.fillStyle = "#F2F3F7"; ctx.fillText("ブロック崩し", W / 2, H / 2 + 56);
+      ctx.font = "bold 20px sans-serif"; ctx.fillStyle = "#9AA0B8"; ctx.fillText("タップ / スペースでスタート", W / 2, H / 2 + 96);
+    }
     if (state === "stageclear") { ctx.font = "bold 40px sans-serif"; ctx.fillStyle = "#FFD84A"; ctx.fillText("STAGE CLEAR!", W / 2, H / 2 + 40); ctx.font = "bold 20px sans-serif"; ctx.fillStyle = "#F2F3F7"; ctx.fillText("タップで次へ", W / 2, H / 2 + 80); }
     if (state === "over") { ctx.font = "bold 48px sans-serif"; ctx.fillStyle = "#FF6B6B"; ctx.fillText("GAME OVER", W / 2, H / 2 + 60); }
     if (state === "clear") { ctx.font = "bold 48px sans-serif"; ctx.fillStyle = "#6EE7A0"; ctx.fillText("ALL CLEAR!", W / 2, H / 2 + 60); }
