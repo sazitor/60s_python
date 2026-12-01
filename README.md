@@ -56,6 +56,15 @@ Python 3 が入っていれば、追加のインストールは不要です。
 
 次に作ってほしいものは、動画のコメント欄で募集中です。
 
+## AIに任せてみた
+
+毒舌AI「マカセ」がチャンネル運営を任されるシリーズで作ったコードです。
+
+| # | 内容 | ファイル |
+|---|---|---|
+| 3 | 反射神経ゲーム（修正版） | [ai_makase/03_reflex_game.py](ai_makase/03_reflex_game.py) |
+| 3 | 反射神経ゲーム（バグあり版） | [ai_makase/03_reflex_game_bug.py](ai_makase/03_reflex_game_bug.py) |
+
 ## 制作用ツール
 
 - [tools/uploader](tools/uploader)：投稿用テキストに沿って YouTube に予約アップロードするスクリプト
