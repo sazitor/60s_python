@@ -3,112 +3,170 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>反射神経ゲーム｜AIに任せてみた #3</title>
-<meta name="description" content="毒舌AIマカセが41秒で作った反射神経ゲーム。合図が出たらタップ。0.1秒未満はフライング。">
+<title>反射神経ゲーム｜AIに任せてみた</title>
+<meta name="description" content="毒舌AIマカセが作った反射神経ゲーム。緑でタップ、黄色はフェイント。5回の平均で勝負。">
 <style>
-  :root { --bg:#0F111A; --panel:#1A1D2B; --line:#2E3246; --makase:#FF8C5A; --good:#6EE7A0; --danger:#FF6B6B; --text:#F2F3F7; --dim:#9AA0B8; }
+  :root { --bg:#0F111A; --panel:#1A1D2B; --line:#2E3246; --makase:#FF8C5A; --good:#6EE7A0; --danger:#FF6B6B; --feint:#FFD84A; --text:#F2F3F7; --dim:#9AA0B8; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
     font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif; overscroll-behavior:none; }
   body { display:flex; flex-direction:column; align-items:center; }
-  header { text-align:center; padding:18px 16px 6px; }
+  header { text-align:center; padding:16px 16px 4px; }
   .badge { display:inline-block; border:2px solid var(--line); background:var(--panel); border-radius:30px; padding:3px 16px; font-weight:900; font-size:14px; }
   .badge b { color:var(--makase); }
-  h1 { margin:10px 0 0; font-size:26px; font-weight:900; }
-  #pad { width:min(92vw,520px); flex:1; max-height:520px; min-height:300px; margin:14px 0; border-radius:28px;
+  h1 { margin:8px 0 0; font-size:26px; font-weight:900; }
+  .rules { margin-top:6px; font-size:14px; color:var(--dim); font-weight:700; }
+  .rules .g { color:var(--good); } .rules .y { color:var(--feint); }
+  #dots { display:flex; gap:8px; justify-content:center; margin-top:12px; }
+  #dots i { width:14px; height:14px; border-radius:7px; background:var(--line); display:block; }
+  #dots i.ok { background:var(--good); } #dots i.ng { background:var(--danger); } #dots i.now { outline:3px solid var(--makase); outline-offset:2px; }
+  #pad { width:min(92vw,520px); flex:1; max-height:500px; min-height:280px; margin:12px 0; border-radius:28px;
     border:3px solid var(--line); background:var(--panel); display:flex; flex-direction:column; align-items:center; justify-content:center;
-    text-align:center; cursor:pointer; user-select:none; touch-action:manipulation; transition:background .08s, border-color .08s; padding:16px; }
+    text-align:center; cursor:pointer; user-select:none; touch-action:manipulation; padding:16px; position:relative; overflow:hidden; }
   #pad.wait { background:#2A1F1C; border-color:var(--makase); }
+  #pad.feint { background:#3A3410; border-color:var(--feint); }
   #pad.go { background:#13392A; border-color:var(--good); }
-  #pad.fly { background:#3A1A1E; border-color:var(--danger); }
+  #pad.fly { background:#3A1A1E; border-color:var(--danger); animation:shake .3s; }
+  #pad.win { border-color:var(--good); }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-10px)} 75%{transform:translateX(10px)} }
+  #pad.pop #big { animation:pop .25s ease-out; }
+  @keyframes pop { from{transform:scale(1.4)} to{transform:scale(1)} }
   #big { font-size:clamp(28px,9vw,44px); font-weight:900; line-height:1.2; }
   #sub { margin-top:10px; font-size:18px; color:var(--dim); font-weight:700; }
-  #time { font-family:"DejaVu Sans Mono",Menlo,monospace; font-size:72px; font-weight:700; }
-  .go #big { color:var(--good); } .fly #big { color:var(--danger); } .wait #big { color:var(--makase); }
+  .num { font-family:"DejaVu Sans Mono",Menlo,monospace; font-size:clamp(52px,17vw,72px); font-weight:700; }
+  .go #big { color:var(--good); } .fly #big { color:var(--danger); } .wait #big { color:var(--makase); } .feint #big { color:var(--feint); }
   .row { width:min(92vw,520px); display:flex; gap:10px; }
   .card { flex:1; min-width:0; background:var(--panel); border:2px solid var(--line); border-radius:18px; padding:10px 14px; }
   .card .l { font-size:13px; color:var(--dim); font-weight:700; }
-  .card .v { font-family:"DejaVu Sans Mono",Menlo,monospace; font-size:clamp(15px,4.6vw,24px); white-space:nowrap; font-weight:700; }
+  .card .v { font-family:"DejaVu Sans Mono",Menlo,monospace; font-size:clamp(15px,4.6vw,24px); font-weight:700; white-space:nowrap; }
   #makase { width:min(92vw,520px); display:flex; align-items:flex-end; gap:10px; margin:12px 0 8px; }
   #face { width:56px; height:56px; border-radius:16px; background:var(--makase); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
   #face span { width:40px; height:30px; border-radius:8px; background:#FAF8F2; display:block; position:relative; }
   #face span::before, #face span::after { content:""; position:absolute; top:12px; width:10px; height:3px; background:#141620; border-radius:2px; }
   #face span::before { left:7px; } #face span::after { right:7px; }
   #say { background:#2A1F1C; border:3px solid var(--makase); border-radius:18px; border-bottom-left-radius:4px; padding:10px 14px; font-weight:700; font-size:16px; line-height:1.4; }
+  #snd { position:absolute; top:10px; right:12px; background:none; border:2px solid var(--line); color:var(--dim); border-radius:14px; font-size:13px; font-weight:700; padding:3px 10px; cursor:pointer; }
   footer { font-size:12px; color:var(--dim); padding:4px 16px 18px; text-align:center; line-height:1.6; }
   footer a { color:var(--dim); }
 </style>
 </head>
 <body>
 <header>
-  <div class="badge">AIに任せてみた <b>#3</b></div>
+  <div class="badge">AIに任せてみた <b>#4 強化版</b></div>
   <h1>反射神経ゲーム</h1>
+  <div class="rules"><span class="g">緑</span>でタップ／<span class="y">黄色はフェイント</span>／5回の平均で勝負</div>
+  <div id="dots"><i></i><i></i><i></i><i></i><i></i></div>
 </header>
 
 <div id="pad" role="button" tabindex="0" aria-live="polite">
+  <button id="snd" type="button">音：ON</button>
   <div id="big">タップでスタート</div>
-  <div id="sub">オレンジ → 緑になったらすぐタップ！</div>
+  <div id="sub">5回チャレンジ。まぐれは通用しません</div>
 </div>
 
 <div class="row">
-  <div class="card"><div class="l">今回</div><div class="v" id="last">-</div></div>
-  <div class="card"><div class="l">自己ベスト</div><div class="v" id="best">-</div></div>
-  <div class="card"><div class="l">マカセ</div><div class="v" style="color:var(--danger);font-size:clamp(13px,3.8vw,18px)">フライング</div></div>
+  <div class="card"><div class="l">今回の平均</div><div class="v" id="last">-</div></div>
+  <div class="card"><div class="l">ベスト平均</div><div class="v" id="best">-</div></div>
+  <div class="card"><div class="l">マカセ</div><div class="v" style="color:var(--danger);font-size:clamp(13px,3.8vw,18px)">罠にかかった</div></div>
 </div>
 
-<div id="makase"><div id="face"><span></span></div><div id="say">人間の反射神経、測ってあげます。合図の前に押したらフライングですよ。</div></div>
+<div id="makase"><div id="face"><span></span></div><div id="say">強化しました。黄色はフェイントです。……人間は引っかかりますよ。</div></div>
 
 <footer>
-  毒舌AI「マカセ」が41秒で作ったゲームのブラウザ版です（PCはEnter・スペースでもOK）<br>
-  <a href="https://github.com/sazitor/60s_python/blob/main/ai_makase/03_reflex_game.py">Python版のコード</a> ／ YouTube「60秒AIラボ」
+  毒舌AI「マカセ」が作ったゲームのブラウザ版です（PCはEnter・スペースでもOK）<br>
+  <a href="https://github.com/sazitor/60s_python/tree/main/ai_makase">コード</a> ／ YouTube「60秒AIラボ」
 </footer>
 
 <script>
-  const pad = document.getElementById("pad"), big = document.getElementById("big"), sub = document.getElementById("sub");
-  const say = document.getElementById("say"), lastEl = document.getElementById("last"), bestEl = document.getElementById("best");
-  let state = "idle", timer = null, t0 = 0, best = null;
-  try { const b = parseFloat(localStorage.getItem("reflex_best")); if (b > 0) best = b; } catch (e) {}
+  const $ = (id) => document.getElementById(id);
+  const pad = $("pad"), big = $("big"), sub = $("sub"), say = $("say"), lastEl = $("last"), bestEl = $("best");
+  const dots = [...document.querySelectorAll("#dots i")];
+  const ROUNDS = 5;
+  let state = "idle", timers = [], t0 = 0, round = 0, times = [], misses = 0, best = null, sound = true;
+  try { const b = parseFloat(localStorage.getItem("reflex_best_avg")); if (b > 0) best = b; } catch (e) {}
   const fmt = (s) => s.toFixed(3) + "s";
-  const show = () => { bestEl.textContent = best ? fmt(best) : "-"; };
-  show();
+  const showBest = () => { bestEl.textContent = best ? fmt(best) : "-"; };
+  showBest();
 
-  function comment(t) {
-    if (t < 0.2) return "……人間にしては上出来です。認めたくないですが。";
-    if (t < 0.25) return "なかなかですね。ワタシのフライングよりはマシです。";
-    if (t < 0.35) return "平均的な人間です。非効率ですね。";
+  // ---- 効果音（Web Audio） ----
+  let ac = null;
+  function beep(freqs, dur = 0.12, type = "square", vol = 0.08) {
+    if (!sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const t = ac.currentTime;
+      freqs.forEach((f, i) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(vol, t + i * dur); g.gain.exponentialRampToValueAtTime(0.0001, t + (i + 1) * dur);
+        o.connect(g).connect(ac.destination); o.start(t + i * dur); o.stop(t + (i + 1) * dur);
+      });
+    } catch (e) {}
+  }
+  const SND = { go: () => beep([1318, 1760], 0.07), hit: () => beep([880], 0.06, "triangle", 0.12),
+    fly: () => beep([220, 160], 0.14, "sawtooth", 0.07), feint: () => beep([660], 0.05, "square", 0.05),
+    end: () => beep([1046, 1318, 1568, 2093], 0.09, "triangle", 0.12) };
+  $("snd").addEventListener("pointerdown", (e) => { e.stopPropagation(); sound = !sound; $("snd").textContent = "音：" + (sound ? "ON" : "OFF"); });
+
+  function setPad(cls, b, s) { pad.className = cls; big.innerHTML = b; sub.textContent = s; void pad.offsetWidth; pad.classList.add("pop"); }
+  function clear() { timers.forEach(clearTimeout); timers = []; }
+  function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
+  function paintDots() { dots.forEach((d, i) => { d.className = i < round ? (times[i] === null ? "ng" : "ok") : (i === round && state !== "idle" && state !== "end" ? "now" : ""); }); }
+
+  function comment(avg) {
+    if (avg < 0.22) return "……人間にしては上出来です。認めたくないですが。";
+    if (avg < 0.28) return "なかなかですね。罠に引っかかったワタシよりはマシです。";
+    if (avg < 0.36) return "平均的な人間です。非効率ですね。";
     return "寝てました？ もう一回どうぞ。";
   }
-  function setPad(cls, b, s) { pad.className = cls; big.innerHTML = b; sub.textContent = s; }
 
-  function start() {
-    state = "wait";
-    setPad("wait", "待って……", "緑になるまで押さないで");
-    timer = setTimeout(() => {
-      state = "go"; t0 = performance.now();
-      setPad("go", "今だ！タップ！", "");
-    }, 2000 + Math.random() * 2000);
+  function newGame() { round = 0; times = []; misses = 0; lastEl.textContent = "-"; nextRound(); }
+  function nextRound() {
+    state = "wait"; clear(); paintDots();
+    setPad("wait", "待って……", `${round + 1} / ${ROUNDS} 回目　緑になるまで押さないで`);
+    let tGo = 1800 + Math.random() * 2200;
+    if (Math.random() < 0.4) {               // フェイント合図
+      const tf = 700 + Math.random() * (tGo - 1200);
+      later(tf, () => { state = "feint"; SND.feint(); setPad("feint", "まだ！", "黄色はフェイント"); });
+      later(tf + 550, () => { state = "wait"; setPad("wait", "待って……", `${round + 1} / ${ROUNDS} 回目`); });
+      tGo = Math.max(tGo, tf + 1100);
+    }
+    later(tGo, () => { state = "go"; t0 = performance.now(); SND.go(); setPad("go", "今だ！タップ！", ""); });
+  }
+  function miss(title, why) {
+    clear(); SND.fly(); times.push(null); misses++; round++; state = "between";
+    setPad("fly", title, why); paintDots();
+    later(1100, afterRound);
+  }
+  function afterRound() { if (round >= ROUNDS) finish(); else nextRound(); }
+  function finish() {
+    state = "end"; paintDots();
+    const ok = times.filter((t) => t !== null);
+    if (ok.length === 0) {
+      setPad("fly", "全部アウト", "タップでもう一回"); lastEl.textContent = "記録なし";
+      say.textContent = "5回とも失格。……ワタシと同じですね。"; return;
+    }
+    // ミスは1回につき0.5秒のペナルティとして平均に入れる
+    const avg = (ok.reduce((a, b) => a + b, 0) + misses * 0.5) / ROUNDS;
+    SND.end();
+    setPad("win", `<div style="font-size:20px;color:var(--dim)">5回の平均</div><span class="num">${avg.toFixed(3)}</span><span style="font-size:30px">秒</span>`,
+      misses ? `ミス${misses}回（1回+0.5秒）` : "ノーミス！");
+    lastEl.textContent = fmt(avg);
+    let msg = comment(avg);
+    if (!best || avg < best) { best = avg; try { localStorage.setItem("reflex_best_avg", String(avg)); } catch (e) {} showBest(); if (avg < 0.36) msg = "自己ベスト更新。" + msg; }
+    say.textContent = msg;
   }
   function hit() {
-    if (state === "idle" || state === "done") { start(); return; }
-    if (state === "wait") {
-      clearTimeout(timer); state = "done";
-      setPad("fly", "フライング！", "タップでもう一回");
-      lastEl.textContent = "フライング";
-      say.textContent = "合図の前に押しましたね。……ワタシと同じです。";
-      return;
-    }
+    if (state === "idle" || state === "end") { newGame(); return; }
+    if (state === "between") return;
+    if (state === "wait") return miss("フライング！", "合図の前に押しました");
+    if (state === "feint") return miss("フェイント！", "黄色で押したらアウトです");
     if (state === "go") {
-      const t = (performance.now() - t0) / 1000; state = "done";
-      if (t < 0.1) {
-        setPad("fly", "フライング！", "0.1秒未満は人間には無理です");
-        lastEl.textContent = "フライング";
-        say.textContent = "0.1秒未満は予測押しです。ワタシの修正コードはごまかせません。";
-        return;
-      }
-      setPad("", '<span id="time">' + t.toFixed(3) + '</span><span style="font-size:30px">秒</span>', "タップでもう一回");
-      lastEl.textContent = fmt(t);
-      if (!best || t < best) { best = t; try { localStorage.setItem("reflex_best", String(t)); } catch (e) {} show(); say.textContent = (t < 0.35 ? "自己ベスト更新。" : "") + comment(t); }
-      else say.textContent = comment(t);
+      const t = (performance.now() - t0) / 1000;
+      if (t < 0.1) return miss("フライング！", "0.1秒未満は予測押しです");
+      clear(); SND.hit(); times.push(t); round++; state = "between";
+      setPad("", `<span class="num">${t.toFixed(3)}</span><span style="font-size:30px">秒</span>`, `${round} / ${ROUNDS} 回目`); paintDots();
+      later(1000, afterRound);
     }
   }
   pad.addEventListener("pointerdown", (e) => { e.preventDefault(); hit(); });
