@@ -48,6 +48,26 @@
   #snd { position:absolute; top:10px; right:12px; background:none; border:2px solid var(--line); color:var(--dim); border-radius:14px; font-size:13px; font-weight:700; padding:3px 10px; cursor:pointer; }
   footer { font-size:12px; color:var(--dim); padding:4px 16px 18px; text-align:center; line-height:1.6; }
   footer a { color:var(--dim); }
+  /* ---- 見た目強化 ---- */
+  body { background:radial-gradient(900px 600px at 50% -10%,#3A2350 0%,#0F111A 60%) fixed; }
+  body::before { content:""; position:fixed; inset:0; pointer-events:none; opacity:.35;
+    background-image:linear-gradient(#ffffff0d 1px,transparent 1px),linear-gradient(90deg,#ffffff0d 1px,transparent 1px);
+    background-size:40px 40px; animation:grid 8s linear infinite; }
+  @keyframes grid { to { background-position:0 40px; } }
+  h1 { font-size:32px; background:linear-gradient(90deg,#FF8C5A,#FFD84A,#6EE7A0); -webkit-background-clip:text; color:transparent; filter:drop-shadow(0 0 12px #FF8C5A66); }
+  #pad { box-shadow:0 0 0 1px #ffffff10, 0 20px 50px -20px #000; transition:background .12s, box-shadow .12s; }
+  #pad.wait { box-shadow:0 0 40px -8px var(--makase); }
+  #pad.feint { box-shadow:0 0 60px -4px var(--feint); }
+  #pad.go { background:radial-gradient(circle,#2E8B5E 0%,#13392A 70%); box-shadow:0 0 90px 0 var(--good); }
+  #pad.fly { box-shadow:0 0 70px -4px var(--danger); }
+  #pad.go #big { font-size:clamp(34px,10vw,52px); white-space:nowrap; text-shadow:0 0 24px var(--good); }
+  .ring { position:absolute; left:50%; top:50%; width:40px; height:40px; margin:-20px; border-radius:50%; border:6px solid var(--good); pointer-events:none; animation:ring .5s ease-out forwards; }
+  @keyframes ring { to { transform:scale(9); opacity:0; } }
+  .num { text-shadow:0 0 20px #ffffff55; }
+  .card { background:linear-gradient(180deg,#22263A,#1A1D2B); }
+  #dots i { width:16px; height:16px; border-radius:8px; transition:transform .2s; } #dots i.now { transform:scale(1.3); }
+  #dots i.ok { box-shadow:0 0 10px var(--good); } #dots i.ng { box-shadow:0 0 10px var(--danger); }
+  .tier { display:inline-block; margin-top:8px; font-size:22px; font-weight:900; padding:4px 16px; border-radius:20px; color:#0F111A; }
 </style>
 </head>
 <body>
@@ -108,7 +128,9 @@
     end: () => beep([1046, 1318, 1568, 2093], 0.09, "triangle", 0.12) };
   $("snd").addEventListener("pointerdown", (e) => { e.stopPropagation(); sound = !sound; $("snd").textContent = "音：" + (sound ? "ON" : "OFF"); });
 
-  function setPad(cls, b, s) { pad.className = cls; big.innerHTML = b; sub.textContent = s; void pad.offsetWidth; pad.classList.add("pop"); }
+  function setPad(cls, b, s) { pad.className = cls; big.innerHTML = b; sub.textContent = s; void pad.offsetWidth; pad.classList.add("pop");
+    if (cls === "go" || cls === "win") { const r = document.createElement("div"); r.className = "ring"; if (cls === "win") r.style.borderColor = "#FFD84A"; pad.appendChild(r); setTimeout(() => r.remove(), 520); } }
+  const tierOf = (a) => a < 0.22 ? ["S", "#FFD84A"] : a < 0.28 ? ["A", "#6EE7A0"] : a < 0.36 ? ["B", "#7CC8FF"] : ["C", "#9AA0B8"];
   function clear() { timers.forEach(clearTimeout); timers = []; }
   function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
   function paintDots() { dots.forEach((d, i) => { d.className = i < round ? (times[i] === null ? "ng" : "ok") : (i === round && state !== "idle" && state !== "end" ? "now" : ""); }); }
@@ -149,7 +171,8 @@
     // ミスは1回につき0.5秒のペナルティとして平均に入れる
     const avg = (ok.reduce((a, b) => a + b, 0) + misses * 0.5) / ROUNDS;
     SND.end();
-    setPad("win", `<div style="font-size:20px;color:var(--dim)">5回の平均</div><span class="num">${avg.toFixed(3)}</span><span style="font-size:30px">秒</span>`,
+    const [tl, tc] = tierOf(avg);
+    setPad("win", `<div style="font-size:20px;color:var(--dim)">5回の平均</div><span class="num">${avg.toFixed(3)}</span><span style="font-size:30px">秒</span><br><span class="tier" style="background:${tc}">ランク ${tl}</span>`,
       misses ? `ミス${misses}回（1回+0.5秒）` : "ノーミス！");
     lastEl.textContent = fmt(avg);
     let msg = comment(avg);
