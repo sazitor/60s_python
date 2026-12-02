@@ -2,23 +2,43 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AIが60秒で作ったもぐらたたき</title>
 <style>
-body{margin:0;background:#0F111A;color:#F2F3F7;font-family:system-ui,sans-serif;text-align:center;user-select:none}
-h1{font-size:22px;margin:14px 0 4px}#hud{font-size:20px;font-weight:800}
-#grid{display:grid;grid-template-columns:repeat(3,96px);gap:14px;justify-content:center;margin:18px auto}
-.hole{width:96px;height:96px;border-radius:50%;background:#2B2F40;position:relative;overflow:hidden;cursor:pointer}
-.mole{position:absolute;left:14px;top:100px;width:68px;height:68px;border-radius:34px;background:#FF8C5A;transition:top .08s}
-.hole.up .mole{top:20px}.hole.hit .mole{background:#7EE0A8}
-button{font-size:20px;font-weight:800;padding:10px 26px;border-radius:14px;border:0;background:#FF8C5A;color:#0F111A}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0%,#2E7D4F 0%,#1B4D33 55%,#0F2A1E 100%);color:#FFF8E7;font-family:system-ui,sans-serif;text-align:center;user-select:none;overflow:hidden;cursor:none}
+h1{font-size:28px;margin:16px 0 4px;letter-spacing:.08em;text-shadow:0 3px 0 #0F2A1E,0 0 18px #FFD84A88;color:#FFD84A}
+#hud{display:flex;justify-content:center;gap:14px;font-size:18px;font-weight:900}
+.pill{background:#0F2A1Ecc;border:2px solid #FFD84A;border-radius:20px;padding:4px 14px}
+#sc{display:inline-block;transition:transform .12s}#sc.bump{transform:scale(1.6);color:#FFD84A}
+#bar{width:300px;height:10px;margin:10px auto 0;background:#0F2A1E;border-radius:5px;overflow:hidden}#fill{height:100%;width:100%;background:linear-gradient(90deg,#FF6B6B,#FFD84A,#7EE0A8);transition:width 1s linear}
+#res{font-size:30px;font-weight:900;color:#FFD84A;min-height:40px;margin-top:6px;text-shadow:0 3px 0 #0F2A1E}
+#grid{display:grid;grid-template-columns:repeat(3,100px);gap:16px 18px;justify-content:center;margin:14px auto}
+.hole{width:100px;height:100px;position:relative;overflow:hidden;cursor:none}
+.hole:after{content:"";position:absolute;left:4px;right:4px;bottom:6px;height:34px;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#140C06 0%,#3B2414 70%,#5C3A1E 100%);box-shadow:0 4px 0 #2A1A0C;z-index:2}
+.mole{position:absolute;left:18px;top:104px;width:64px;height:72px;border-radius:32px 32px 20px 20px;background:radial-gradient(circle at 40% 30%,#B07A4F,#7A4E2C 70%);transition:top .09s ease-out;z-index:1}
+.mole:before{content:"";position:absolute;left:14px;top:20px;width:8px;height:8px;border-radius:4px;background:#111;box-shadow:28px 0 #111}
+.mole:after{content:"";position:absolute;left:24px;top:32px;width:16px;height:11px;border-radius:50%;background:#FF9AA2}
+.hole.up .mole{top:2px}.hole.hit .mole{top:16px;filter:brightness(1.4);transform:scaleY(.8)}
+.pop{position:absolute;font-size:26px;font-weight:900;color:#FFD84A;text-shadow:0 2px 0 #000;pointer-events:none;animation:up .6s ease-out forwards;z-index:9}
+.star{position:absolute;width:10px;height:10px;background:#FFD84A;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);pointer-events:none;animation:burst .5s ease-out forwards;z-index:9}
+@keyframes up{to{transform:translateY(-50px);opacity:0}}@keyframes burst{to{transform:translate(var(--dx),var(--dy)) scale(1.8) rotate(180deg);opacity:0}}
+#ham{position:fixed;font-size:44px;pointer-events:none;z-index:20;transform:translate(-20%,-70%) rotate(-30deg);transition:transform .06s}#ham.hit{transform:translate(-20%,-70%) rotate(20deg)}
+button{font-size:22px;font-weight:900;padding:12px 34px;border-radius:30px;border:0;background:linear-gradient(#FFE27A,#FFB43B);color:#3B2414;box-shadow:0 5px 0 #A86A12;cursor:none}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #A86A12}
 </style></head><body>
-<h1>もぐらたたき</h1><div id="hud">スコア <span id="sc">0</span>　残り <span id="tm">20</span>秒</div>
-<div id="res" style="font-size:26px;font-weight:900;color:#7EE0A8;min-height:32px"></div><div id="grid"></div><button id="go">スタート</button>
+<h1>もぐらたたき</h1>
+<div id="hud"><span class="pill">スコア <span id="sc">0</span></span><span class="pill">残り <span id="tm">20</span>秒</span></div>
+<div id="bar"><div id="fill"></div></div>
+<div id="res"></div><div id="grid"></div><button id="go">スタート</button><div id="ham">🔨</div>
 <script>
-const g=document.getElementById('grid');let score=0,left=20,timer,pop,run=false;
+const g=document.getElementById('grid'),ham=document.getElementById('ham');let score=0,left=20,timer,pop,run=false,ac;
+const snd=(f,d)=>{try{ac=ac||new AudioContext();const o=ac.createOscillator(),v=ac.createGain();o.type='square';o.frequency.setValueAtTime(f,ac.currentTime);o.frequency.exponentialRampToValueAtTime(f/3,ac.currentTime+d);v.gain.setValueAtTime(.15,ac.currentTime);v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
+document.addEventListener('pointermove',e=>{ham.style.left=e.clientX+'px';ham.style.top=e.clientY+'px'});
+document.addEventListener('pointerdown',e=>{ham.style.left=e.clientX+'px';ham.style.top=e.clientY+'px';ham.classList.add('hit');setTimeout(()=>ham.classList.remove('hit'),90)});
+function fx(h){const r=h.getBoundingClientRect();const p=document.createElement('div');p.className='pop';p.textContent='+1';p.style.left=r.left+36+'px';p.style.top=r.top+'px';document.body.appendChild(p);setTimeout(()=>p.remove(),600);
+ for(let k=0;k<6;k++){const s=document.createElement('div');s.className='star';const a=k*Math.PI/3;s.style.setProperty('--dx',Math.cos(a)*40+'px');s.style.setProperty('--dy',Math.sin(a)*40+'px');s.style.left=r.left+46+'px';s.style.top=r.top+40+'px';document.body.appendChild(s);setTimeout(()=>s.remove(),500)}}
 for(let i=0;i<9;i++){const h=document.createElement('div');h.className='hole';h.innerHTML='<div class="mole"></div>';
- h.onpointerdown=()=>{if(run&&h.classList.contains('up')&&!h.classList.contains('hit')){score++;h.classList.add('hit');document.getElementById('sc').textContent=score;}};g.appendChild(h);}
+ h.onpointerdown=()=>{if(run&&h.classList.contains('up')&&!h.classList.contains('hit')){score++;h.classList.add('hit');const s=document.getElementById('sc');s.textContent=score;s.classList.add('bump');setTimeout(()=>s.classList.remove('bump'),120);fx(h);snd(880,.15);}};g.appendChild(h);}
 const holes=[...document.querySelectorAll('.hole')];
 function up(){const h=holes[Math.floor(Math.random()*9)];h.classList.add('up');setTimeout(()=>h.classList.remove('up','hit'),700);}
-document.getElementById('go').onclick=()=>{run=true;document.getElementById('res').textContent='';score=0;left=20;document.getElementById('sc').textContent=0;
- clearInterval(timer);clearInterval(pop);pop=setInterval(up,600);
- timer=setInterval(()=>{left--;document.getElementById('tm').textContent=left;if(left<=0){run=false;clearInterval(timer);clearInterval(pop);document.getElementById('res').textContent='おわり！ スコア '+score;}},1000);};
+document.getElementById('go').onclick=()=>{run=true;document.getElementById('res').textContent='';score=0;left=20;document.getElementById('sc').textContent=0;document.getElementById('fill').style.width='100%';
+ clearInterval(timer);clearInterval(pop);pop=setInterval(up,600);snd(660,.2);
+ timer=setInterval(()=>{left--;document.getElementById('tm').textContent=left;document.getElementById('fill').style.width=(left/20*100)+'%';if(left<=0){run=false;clearInterval(timer);clearInterval(pop);document.getElementById('res').textContent='🏆 スコア '+score;snd(440,.5);}},1000);};
 </script></body></html>
