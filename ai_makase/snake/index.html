@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIが作ったスネークゲーム</title>
+<style>
+body{margin:0;min-height:100vh;background:#0F111A;color:#F2F3F7;font-family:system-ui,sans-serif;text-align:center;user-select:none}
+h1{margin:14px 0 6px;font-size:24px;color:#6EE7A0}
+#hud{font-weight:800;font-size:18px}
+canvas{background:#141826;border:3px solid #2E3550;border-radius:12px;margin-top:10px;touch-action:none}
+#res{font-size:26px;font-weight:900;color:#FFD84A;min-height:34px;margin-top:8px}
+button{font-size:18px;font-weight:800;padding:8px 24px;border-radius:20px;border:0;background:#6EE7A0;color:#0F111A}
+#pad{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin-top:8px}
+#pad button{background:#2E3550;color:#fff;padding:12px 0}
+</style></head><body>
+<h1>スネーク</h1><div id="hud">スコア <span id="sc">0</span>　ベスト <span id="best">0</span></div>
+<canvas id="c" width="320" height="320"></canvas>
+<div id="res"></div><button id="go">スタート</button>
+<div id="pad"><span></span><button data-d="0,-1">↑</button><span></span><button data-d="-1,0">←</button><button data-d="0,1">↓</button><button data-d="1,0">→</button></div>
+<script>
+const N=16,S=20,cv=document.getElementById('c'),g=cv.getContext('2d');
+let snake,dir,nd,food,score,run=false,timer,best=+(localStorage.getItem('snakeBest')||0);
+document.getElementById('best').textContent=best;
+function place(){do{food={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}while(snake.some(p=>p.x===food.x&&p.y===food.y));}
+function start(){snake=[{x:8,y:8},{x:7,y:8},{x:6,y:8}];dir={x:1,y:0};nd=dir;score=0;run=true;place();document.getElementById('sc').textContent=0;document.getElementById('res').textContent='';
+ clearInterval(timer);timer=setInterval(step,110);draw();}
+function setDir(x,y){if(x===-dir.x&&y===-dir.y)return;nd={x,y};}
+function step(){dir=nd;const h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+ if(h.x<0||h.y<0||h.x>=N||h.y>=N||snake.some(p=>p.x===h.x&&p.y===h.y)){over();return;}
+ snake.unshift(h);
+ if(h.x===food.x&&h.y===food.y){score++;document.getElementById('sc').textContent=score;place();}else snake.pop();
+ draw();}
+function over(){run=false;clearInterval(timer);if(score>best){best=score;localStorage.setItem('snakeBest',best);document.getElementById('best').textContent=best;}
+ document.getElementById('res').textContent='💥 ゲームオーバー　'+score+'点';}
+function draw(){g.fillStyle='#141826';g.fillRect(0,0,320,320);
+ g.fillStyle='#FF6B6B';g.beginPath();g.arc(food.x*S+10,food.y*S+10,8,0,7);g.fill();
+ snake.forEach((p,i)=>{g.fillStyle=i?'#4FC48A':'#6EE7A0';g.fillRect(p.x*S+1,p.y*S+1,S-2,S-2);});}
+document.addEventListener('keydown',e=>{const m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(m){e.preventDefault();setDir(...m);}});
+document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>setDir(...b.dataset.d.split(',').map(Number)));
+document.getElementById('go').onclick=start;
+</script></body></html>
