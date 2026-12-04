@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIが作ったハイ＆ロー</title>
+<style>
+body{margin:0;min-height:100vh;background:#0F111A;color:#F2F3F7;font-family:system-ui,sans-serif;text-align:center;user-select:none}
+h1{margin:14px 0 6px;font-size:24px;color:#FFB86B}
+#hud{font-weight:800;font-size:18px}
+#table{display:flex;justify-content:center;gap:18px;margin:18px 0}
+.card{width:120px;height:170px;border-radius:12px;background:#fff;color:#111;font-size:44px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 18px #0008}
+.card.red{color:#E53935}.card.back{background:repeating-linear-gradient(45deg,#2E3550 0 10px,#3A4266 10px 20px);color:transparent}
+.card small{font-size:30px}
+#res{font-size:26px;font-weight:900;color:#FFD84A;min-height:34px}
+button{font-size:20px;font-weight:800;padding:10px 26px;border-radius:22px;border:0;margin:6px;background:#FFB86B;color:#0F111A}
+button:disabled{opacity:.4}
+#left{color:#9AA0B4;font-size:15px;margin-top:6px}
+</style></head><body>
+<h1>ハイ＆ロー</h1><div id="hud">連続正解 <span id="st">0</span>　ベスト <span id="best">0</span></div>
+<div id="table"><div id="now" class="card back"></div><div id="next" class="card back"></div></div>
+<div id="res">次のカードは、今より高い？低い？</div>
+<button id="hi" disabled>ハイ ▲</button><button id="lo" disabled>ロー ▼</button><br>
+<button id="go">スタート</button>
+<div id="left"></div>
+<script>
+const SUITS=['♠','♥','♦','♣'],NAME={1:'A',11:'J',12:'Q',13:'K'};
+let deck=[],cur=null,streak=0,best=+(localStorage.getItem('hlBest')||0),busy=false;
+document.getElementById('best').textContent=best;
+// フィッシャー–イェーツのシャッフル（どの並びも同じ確率）
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function newDeck(){const d=[];for(const s of SUITS)for(let n=1;n<=13;n++)d.push({s,n});return shuffle(d);}
+function show(el,c){el.className='card'+(c.s==='♥'||c.s==='♦'?' red':'');el.innerHTML=(NAME[c.n]||c.n)+'<small>'+c.s+'</small>';}
+function hide(el){el.className='card back';el.innerHTML='';}
+function left(){document.getElementById('left').textContent='山札 残り'+deck.length+'枚';}
+function start(){deck=newDeck();cur=deck.pop();streak=0;busy=false;show(document.getElementById('now'),cur);hide(document.getElementById('next'));
+ document.getElementById('st').textContent=0;document.getElementById('res').textContent='次のカードは、今より高い？低い？';
+ document.getElementById('hi').disabled=document.getElementById('lo').disabled=false;left();}
+function guess(up){if(busy||!cur)return;busy=true;
+ if(!deck.length)deck=newDeck();
+ const nx=deck.pop();show(document.getElementById('next'),nx);left();
+ const ok=nx.n===cur.n?null:(nx.n>cur.n)===up;
+ const r=document.getElementById('res');
+ if(ok===null){r.textContent='同じ数字！ノーカウント';}
+ else if(ok){streak++;document.getElementById('st').textContent=streak;r.textContent='⭕ 正解！';
+   if(streak>best){best=streak;localStorage.setItem('hlBest',best);document.getElementById('best').textContent=best;}}
+ else{r.textContent='❌ はずれ　連続'+streak+'回';document.getElementById('hi').disabled=document.getElementById('lo').disabled=true;cur=null;busy=false;return;}
+ setTimeout(()=>{cur=nx;show(document.getElementById('now'),cur);hide(document.getElementById('next'));busy=false;},700);}
+document.getElementById('hi').onclick=()=>guess(true);
+document.getElementById('lo').onclick=()=>guess(false);
+document.getElementById('go').onclick=start;
+</script></body></html>
