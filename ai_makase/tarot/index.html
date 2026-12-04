@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIが作ったタロット占い</title>
+<style>
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0%,#2A1E45,#0F111A 70%);color:#F2F3F7;font-family:system-ui,sans-serif;text-align:center;user-select:none}
+h1{margin:16px 0 4px;font-size:24px;color:#C9A8FF}
+#sub{color:#9AA0B4;font-size:14px}
+#row{display:flex;justify-content:center;gap:12px;margin:22px 0 10px;perspective:800px}
+.slot{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;color:#9AA0B4;font-weight:700}
+.card{width:96px;height:156px;position:relative;transform-style:preserve-3d;transition:transform .7s}
+.card.open{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:10px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 16px #0009}
+.back{background:repeating-linear-gradient(45deg,#3B2A66 0 8px,#2A1E4A 8px 16px);border:3px solid #C9A8FF}
+.front{background:#FFF7E6;color:#2A1E45;transform:rotateY(180deg);border:3px solid #E8C27A;padding:6px;box-sizing:border-box}
+.front .no{font-size:13px;font-weight:900;color:#8A6D2F}.front .ic{font-size:38px;margin:6px 0}.front .nm{font-size:14px;font-weight:900}
+.front.rev .ic{transform:rotate(180deg)}
+.pos{font-size:12px;font-weight:900}
+#res{max-width:420px;margin:10px auto;text-align:left;font-size:15px;line-height:1.6;min-height:120px;padding:0 16px}
+#res b{color:#FFD84A}
+button{font-size:19px;font-weight:800;padding:10px 26px;border-radius:22px;border:0;margin:6px;background:#C9A8FF;color:#1A1230}
+#note{color:#6B7088;font-size:12px;margin:8px 16px}
+</style></head><body>
+<h1>タロット占い</h1><div id="sub">大アルカナ22枚から3枚：過去・現在・未来</div>
+<div id="row"></div>
+<button id="go">シャッフルして引く</button>
+<div id="res"></div>
+<div id="note">※ カードはプログラムの乱数で選んでいます。結果は遊びとして楽しんでください。</div>
+<script>
+const CARDS=[
+['0','愚者','🎒','自由に踏み出すとき','準備不足で空回り'],
+['I','魔術師','🪄','始めるのに良いタイミング','空回り・口先だけ'],
+['II','女教皇','📖','直感と学びが冴える','考えすぎて動けない'],
+['III','女帝','🌷','実りが多く豊か','わがまま・浪費'],
+['IV','皇帝','👑','計画どおりに進む','頑固になりすぎ'],
+['V','教皇','🔔','助言が役に立つ','ルールに縛られる'],
+['VI','恋人','💞','良い選択ができる','迷い・すれ違い'],
+['VII','戦車','🏇','勢いで突き進める','暴走に注意'],
+['VIII','力','🦁','粘り強さが実る','自信をなくしがち'],
+['IX','隠者','🏮','ひとりで考える時間','孤立しやすい'],
+['X','運命の輪','🎡','流れが変わる','タイミングがずれる'],
+['XI','正義','⚖️','公平な判断ができる','バランスが崩れる'],
+['XII','吊るされた男','🙃','見方を変えると道が開く','我慢が報われにくい'],
+['XIII','死神','🍂','終わりと新しい始まり','変化を怖がる'],
+['XIV','節制','🫗','ちょうどいい調和','やりすぎ・偏り'],
+['XV','悪魔','⛓️','欲に正直になれる','誘惑に負けそう'],
+['XVI','塔','🗼','思い込みが崩れる','突然のトラブル'],
+['XVII','星','⭐','希望が見えてくる','期待しすぎ'],
+['XVIII','月','🌙','想像力が広がる','不安で迷う'],
+['XIX','太陽','☀️','うまくいく・明るい','少し空回り'],
+['XX','審判','📯','復活・再挑戦','決断を先のばし'],
+['XXI','世界','🌍','完成・やりとげる','あと一歩で未完成']];
+const POS=['過去','現在','未来'];
+// フィッシャー–イェーツのシャッフル（#12のハイ＆ローと同じ方法）
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const row=document.getElementById('row');
+function draw(){
+  const deck=shuffle([...CARDS.keys()]);
+  const picks=deck.slice(0,3).map(i=>({c:CARDS[i],rev:Math.random()<0.5}));
+  row.innerHTML='';document.getElementById('res').innerHTML='';
+  picks.forEach((p,k)=>{
+    const s=document.createElement('div');s.className='slot';
+    s.innerHTML=`<div class="card"><div class="face back"></div><div class="face front${p.rev?' rev':''}"><div class="no">${p.c[0]}</div><div class="ic">${p.c[2]}</div><div class="nm">${p.c[1]}</div><div class="pos">${p.rev?'逆位置':'正位置'}</div></div></div>${POS[k]}`;
+    row.appendChild(s);
+    setTimeout(()=>{s.firstChild.classList.add('open');
+      document.getElementById('res').innerHTML+=`<div><b>${POS[k]}：${p.c[1]}（${p.rev?'逆':'正'}）</b> ${p.rev?p.c[4]:p.c[3]}</div>`;},600+k*900);
+  });
+  window.lastDraw=picks.map(p=>p.c[1]+(p.rev?'(逆)':'(正)'));
+}
+document.getElementById('go').onclick=draw;
+</script></body></html>
