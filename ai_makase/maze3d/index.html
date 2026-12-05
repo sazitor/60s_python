@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>マカセの3D迷路</title>
 <style>
-  html,body{margin:0;height:100%;background:#0b0d14;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
+  html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 45%,#23304f 0%,#0b0d14 70%);color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
   #hud{position:fixed;top:12px;left:0;right:0;text-align:center;font-weight:700;pointer-events:none}
   #hud .big{font-size:28px}
   #msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(5,7,12,.55);text-align:center}
@@ -52,13 +52,12 @@ function makeMaze(cw, ch, seed, nHoles) {
 const STAGES = [makeMaze(4, 4, 7, 0), makeMaze(5, 5, 21, 3), makeMaze(6, 6, 99, 6)];
 
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b0d14);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 // 金属の玉に映り込む景色（これがないと玉が真っ黒になる）
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
@@ -74,43 +73,59 @@ const loader = new GLTFLoader();
 const load = f => new Promise(r => loader.load('assets/' + f, g => r(g.scene)));
 const [BALL, WALL, GOAL, MAKASE] = await Promise.all(['ball.glb', 'wall.glb', 'goal.glb', 'makase.glb'].map(load));
 for (const m of [BALL, WALL, GOAL, MAKASE]) m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+// 明るい照明で色が白っぽく飛んだので、壁とゴールの色を合わせ直す
+WALL.traverse(o => { if (o.isMesh) { o.material.color.set(0xff6a2a); o.material.envMapIntensity = 0.35; } });
+GOAL.traverse(o => { if (o.isMesh && o.material.name !== 'pole') { o.material.color.set(0x2ee87a); o.material.emissive = new THREE.Color(0x1aff66); o.material.emissiveIntensity = 0.9; } });
+MAKASE.traverse(o => { if (o.isMesh && o.material.name === 'tv') { o.material.color.set(0xff7a45); o.material.envMapIntensity = 0.4; } });
 
 const fc = document.createElement('canvas'); fc.width = 256; fc.height = 192; const fx = fc.getContext('2d');
 fx.fillStyle = '#0d141e'; fx.fillRect(0, 0, 256, 192); fx.fillStyle = '#ffffff';
 fx.fillRect(58, 78, 44, 12); fx.fillRect(154, 78, 44, 12); fx.fillStyle = '#ff8c5a'; fx.fillRect(108, 128, 40, 8);
 const faceTex = new THREE.CanvasTexture(fc); faceTex.colorSpace = THREE.SRGBColorSpace; faceTex.flipY = false; // glTFのモデルは画像の上下が逆
+// 床の木目は、ミューズがカード用に描いた素材を流用
+const woodTex = new THREE.TextureLoader().load('assets/wood.jpg'); woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.colorSpace = THREE.SRGBColorSpace;
 const board = new THREE.Group(); scene.add(board);
 const ball = BALL.clone(); ball.scale.setScalar(0.7); scene.add(ball);
 const R = 0.35;
-let grid, W, H, start, goal, holes, stageNo = 0;
+let grid, W, H, start, goal, holes, stageNo = 0, movers = [];
 const pos = new THREE.Vector2(), vel = new THREE.Vector2();
 let fallCount = 0, pausedAt = 0; const say = t => document.getElementById('say').textContent = t;
 let tiltX = 0, tiltZ = 0, playing = false, t0 = 0, falling = 0;
 
 function cellXZ(c, r) { return [c - (W - 1) / 2, r - (H - 1) / 2]; }
 function build(n) {
-  board.clear(); grid = STAGES[n]; H = grid.length; W = grid[0].length; holes = [];
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(W, 0.3, H), new THREE.MeshStandardMaterial({ color: 0x2a3550, roughness: 0.85 }));
+  board.clear(); grid = STAGES[n]; H = grid.length; W = grid[0].length; holes = []; movers = [];
+  const wood = woodTex.clone(); wood.needsUpdate = true; wood.repeat.set(W / 4, H / 4);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(W, 0.3, H), new THREE.MeshStandardMaterial({ map: wood, color: [0xffffff, 0xd8e4ff, 0xffd8d0][n], roughness: 0.8 }));
   floor.position.y = -0.15; floor.receiveShadow = true; board.add(floor);
-  const lines = new THREE.GridHelper(Math.max(W, H), Math.max(W, H), 0x3d4a6e, 0x3d4a6e); lines.position.y = 0.005; lines.scale.set(W / Math.max(W, H), 1, H / Math.max(W, H)); board.add(lines);
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const ch = grid[r][c]; const [x, z] = cellXZ(c, r);
     if (ch === '#') { const w = WALL.clone(); w.position.set(x, 0.5, z); board.add(w); }
     if (ch === 'S') start = [x, z];
     if (ch === 'G') { goal = [x, z]; const g = GOAL.clone(); g.position.set(x, 0, z); g.userData.goal = 1; board.add(g); }
     if (ch === 'O') { holes.push([x, z]); const h = new THREE.Mesh(new THREE.CircleGeometry(0.42, 32), new THREE.MeshBasicMaterial({ color: 0x000000 }));
-      h.rotation.x = -Math.PI / 2; h.position.set(x, 0.01, z); board.add(h); }
+      h.rotation.x = -Math.PI / 2; h.position.set(x, 0.01, z); board.add(h);
+      const rim = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 32), new THREE.MeshStandardMaterial({ color: 0x552211 })); rim.rotation.x = -Math.PI / 2; rim.position.set(x, 0.012, z); board.add(rim); }
   }
   const mk = MAKASE.clone(); mk.scale.setScalar(1.6); mk.position.set(0, 0, -H / 2 - 1.1); mk.rotation.y = 0; mk.userData.mk = 1; board.add(mk);
   mk.traverse(o => { if (o.isMesh && o.material.name === 'screen') { o.material = new THREE.MeshBasicMaterial({ map: faceTex }); } });
+  if (n === 2) {
+    // いちばん長いまっすぐの通路を探して、じゃまブロックを往復させる
+    let best = null;
+    for (let r = 1; r < H - 1; r++) { let c = 1; while (c < W - 1) { if (grid[r][c] === '.') { let e = c; while (grid[r][e + 1] === '.') e++; if (!best || e - c > best[2] - best[1]) best = [r, c, e]; c = e + 1; } else c++; } }
+    if (best && best[2] - best[1] >= 2) {
+      const m = WALL.clone(); m.scale.set(0.8, 0.6, 0.8); m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(0xa98cff); } }); board.add(m);
+      const [ax, az] = cellXZ(best[1], best[0]), [bx] = cellXZ(best[2], best[0]); movers.push({ m, ax, bx, z: az, x: ax });
+    }
+  }
   fitCamera();
   reset();
 }
 function fitCamera() {
   // 縦長の画面でも迷路全体が入るように、横の視野角から距離を決める
   const v = THREE.MathUtils.degToRad(camera.fov / 2), h = Math.atan(Math.tan(v) * camera.aspect);
-  const d = Math.max((W / 2 + 0.8) / Math.tan(h), (H / 2 + 0.8) / Math.tan(v)) * 1.05;
-  camera.position.set(0, d * 0.94, d * 0.34); camera.lookAt(0, 0, 0.3);
+  const d = Math.max((W / 2 + 0.8) / Math.tan(h), (H / 2 + 2.6) / Math.tan(v)) * 1.05; // 上のマカセと文字が重ならないよう、縦に余白
+  camera.position.set(0, d * 0.94, d * 0.34); camera.lookAt(0, 0, -0.6);
 }
 function reset() { pos.set(start[0], start[1]); vel.set(0, 0); falling = 0; ball.position.set(pos.x, R, pos.y); }
 
@@ -175,7 +190,9 @@ function loop(now) {
     while (acc >= h) { acc -= h;
       vel.x += Math.sin(tiltX) * 9.8 * h; vel.y += Math.sin(tiltZ) * 9.8 * h;
       vel.multiplyScalar(0.9993);
-      pos.x += vel.x * h; pos.y += vel.y * h; collide(); }
+      pos.x += vel.x * h; pos.y += vel.y * h; collide();
+      for (const mv of movers) { const dx = pos.x - Math.max(mv.x - 0.4, Math.min(pos.x, mv.x + 0.4)), dz = pos.y - Math.max(mv.z - 0.4, Math.min(pos.y, mv.z + 0.4)), d = Math.hypot(dx, dz);
+        if (d < R && d > 1e-6) { pos.x += dx / d * (R - d); pos.y += dz / d * (R - d); vel.x += dx / d * 2; vel.y += dz / d * 2; } } }
     for (const [hx, hz] of holes) if (Math.hypot(pos.x - hx, pos.y - hz) < 0.3) falling = 1;
     if (Math.hypot(pos.x - goal[0], pos.y - goal[1]) < 0.4) {
       playing = false; const t = ((now - t0) / 1000).toFixed(2);
@@ -199,11 +216,13 @@ function loop(now) {
   }
   for (let i = bits.length - 1; i >= 0; i--) { const m = bits[i]; m.userData.v.y -= 9.8 * dt; m.position.addScaledVector(m.userData.v, dt); m.rotation.x += dt * 5;
     if (m.position.y < -3) { scene.remove(m); bits.splice(i, 1); } }
+  for (const mv of movers) { mv.x = mv.ax + (mv.bx - mv.ax) * (0.5 - 0.5 * Math.cos(now / 900)); mv.m.position.set(mv.x, 0.3, mv.z); }
   board.children.forEach(o => { if (o.userData.goal) o.rotation.y += dt * 1.5; if (o.userData.mk) o.position.y = Math.sin(now / 400) * 0.08; });
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
-build(0);
+stageNo = Math.max(0, Math.min(STAGES.length - 1, (+new URLSearchParams(location.search).get('stage') || 1) - 1));
+build(stageNo);
 requestAnimationFrame(loop);
 try { const b = [0, 1, 2].map(i => localStorage.getItem('maze3d_best_' + i)); if (b.some(Boolean)) document.getElementById('bests').textContent = '自己ベスト ' + b.map((v, i) => `S${i + 1}: ${v ? v + '秒' : '-'}`).join(' / '); } catch (e) {}
 // 別のアプリに切り替えたら一時停止
