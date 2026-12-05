@@ -53,6 +53,11 @@ function makeMaze(cw, ch, seed, nHoles) {
   const onPath = new Set(); for (let k = (H - 2) + ',' + (W - 2); k; k = prev[k]) onPath.add(k);
   const cand = []; for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) if (g[r][c] === '.' && !onPath.has(r + ',' + c)) cand.push([r, c]);
   for (let i = 0; i < nHoles && cand.length; i++) { const [r, c] = cand.splice(Math.floor(R() * cand.length), 1)[0]; g[r][c] = 'O'; }
+  // 行き止まりの穴だけだと、ふつうに進めば一度も落ちなかった。正解の道のまっすぐな所に、片側に寄せた小さな穴（o）も置く
+  const walk = (r, c) => g[r] && g[r][c] && g[r][c] !== '#';
+  const straight = [...onPath].map(k => k.split(',').map(Number)).filter(([r, c]) => g[r][c] === '.' && Math.abs(r - 1) + Math.abs(c - 1) > 2 && Math.abs(r - (H - 2)) + Math.abs(c - (W - 2)) > 2
+    && ((walk(r, c - 1) && walk(r, c + 1) && !walk(r - 1, c) && !walk(r + 1, c)) || (walk(r - 1, c) && walk(r + 1, c) && !walk(r, c - 1) && !walk(r, c + 1))));
+  for (let i = 0; i < Math.ceil(nHoles / 2) && straight.length; i++) { const [r, c] = straight.splice(Math.floor(R() * straight.length), 1)[0]; g[r][c] = 'o'; }
   return g.map(row => row.join(''));
 }
 const STAGES = [makeMaze(4, 4, 7, 0), makeMaze(5, 5, 21, 3), makeMaze(6, 6, 99, 6), makeMaze(6, 7, 123, 5)];
@@ -114,7 +119,10 @@ function build(n) {
     if (ch === '#') { const w = WALL.clone(); w.position.set(x, 0.5, z); board.add(w); }
     if (ch === 'S') start = [x, z];
     if (ch === 'G') { goal = [x, z]; const g = GOAL.clone(); g.position.set(x, 0, z); g.userData.goal = 1; board.add(g); }
-    if (ch === 'O') { holes.push([x, z]); const h = new THREE.Mesh(new THREE.CircleGeometry(0.42, 32), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    if (ch === 'o') { const horiz = grid[r][c - 1] !== '#'; const sg = (r + c) % 2 ? 1 : -1; const hx = x + (horiz ? 0 : 0.27 * sg), hz = z + (horiz ? 0.27 * sg : 0);
+      holes.push([hx, hz, 0.22]); // 真ん中を通れば落ちない大きさ（0.24だとボットも落ちた） const h = new THREE.Mesh(new THREE.CircleGeometry(0.26, 32), new THREE.MeshBasicMaterial({ color: 0x000000 })); h.rotation.x = -Math.PI / 2; h.position.set(hx, 0.01, hz); board.add(h);
+      const rim = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.32, 32), new THREE.MeshStandardMaterial({ color: 0x552211 })); rim.rotation.x = -Math.PI / 2; rim.position.set(hx, 0.012, hz); board.add(rim); }
+    if (ch === 'O') { holes.push([x, z, 0.3]); const h = new THREE.Mesh(new THREE.CircleGeometry(0.42, 32), new THREE.MeshBasicMaterial({ color: 0x000000 }));
       h.rotation.x = -Math.PI / 2; h.position.set(x, 0.01, z); board.add(h);
       const rim = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 32), new THREE.MeshStandardMaterial({ color: 0x552211 })); rim.rotation.x = -Math.PI / 2; rim.position.set(x, 0.012, z); board.add(rim); }
   }
@@ -220,7 +228,7 @@ function loop(now) {
       pos.x += vel.x * h; pos.y += vel.y * h; collide();
       for (const mv of movers) { const dx = pos.x - Math.max(mv.x - 0.4, Math.min(pos.x, mv.x + 0.4)), dz = pos.y - Math.max(mv.z - 0.4, Math.min(pos.y, mv.z + 0.4)), d = Math.hypot(dx, dz);
         if (d < R && d > 1e-6) { pos.x += dx / d * (R - d); pos.y += dz / d * (R - d); vel.x += dx / d * 2; vel.y += dz / d * 2; } } }
-    for (const [hx, hz] of holes) if (Math.hypot(pos.x - hx, pos.y - hz) < 0.3) falling = 1;
+    for (const [hx, hz, hr] of holes) if (Math.hypot(pos.x - hx, pos.y - hz) < hr) falling = 1;
     if (Math.hypot(pos.x - goal[0], pos.y - goal[1]) < 0.4) {
       playing = false; const t = ((now - t0) / 1000).toFixed(2); total = (stageNo === 0 ? 0 : total) + +t;
       let best = null; try { const k = 'maze3d_best_' + stageNo; best = +localStorage.getItem(k) || null; if (!best || +t < best) { localStorage.setItem(k, t); } } catch (e) {}
@@ -272,7 +280,7 @@ try { const b = [...STAGES.keys()].map(i => localStorage.getItem('maze3d_best_' 
 // 別のアプリに切り替えたら一時停止
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pausedAt = performance.now(); } else if (pausedAt) { const d = performance.now() - pausedAt; t0 += d; lastPhys = performance.now(); pausedAt = 0; } });
 // テスト用：ボットが状態を読めるように
-window.game = { get rec() { return rec; }, get pos() { return [pos.x, pos.y]; }, get vel() { return [vel.x, vel.y]; }, get grid() { return grid; }, get stage() { return stageNo; }, get playing() { return playing; }, get falling() { return falling; }, cell: cellXZ, get W() { return W; }, get H() { return H; } };
+window.game = { get falls() { return fallCount; }, get rec() { return rec; }, get pos() { return [pos.x, pos.y]; }, get vel() { return [vel.x, vel.y]; }, get grid() { return grid; }, get stage() { return stageNo; }, get playing() { return playing; }, get falling() { return falling; }, cell: cellXZ, get W() { return W; }, get H() { return H; } };
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fitCamera(); });
 </script>
 </body>
