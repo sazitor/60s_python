@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>マカセの3D迷路</title>
+<meta name="description" content="AIのマカセが1時間で作った、スマホで遊べる3D玉転がし迷路。床を傾けて玉をゴールへ。">
+<meta property="og:title" content="マカセの3D迷路">
+<meta property="og:description" content="AIが1時間で作った3D玉転がし迷路。マカセのボットに勝てる？">
+<meta property="og:image" content="https://sazitor.github.io/60s_python/ai_makase/maze3d/keyart_og.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 45%,#23304f 0%,#0b0d14 70%);color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
   #hud{position:fixed;top:12px;left:0;right:0;text-align:center;font-weight:700;pointer-events:none}
@@ -16,9 +21,9 @@
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
 <body>
-<div id="hud"><div class="big" id="stage">STAGE 1</div><div id="time">0.00</div></div>
+<div id="hud"><div class="big" id="stage">STAGE 1</div><div id="time">0.00</div><div id="rival" style="font-size:13px;color:#b69cff;opacity:.9">紫の玉＝マカセのボット</div></div>
 <div id="say" style="position:fixed;bottom:28px;left:16px;right:16px;text-align:center;font-size:17px;color:#ffd2bd"></div>
-<div id="msg"><h1>マカセの3D迷路</h1><div>床を傾けて、玉をゴールへ（全3ステージ）<br>スマホ：本体を傾ける・画面をなぞる<br>PC：矢印キー</div><div id="bests" style="font-size:14px;color:#aab"></div><button id="start">スタート</button></div>
+<div id="msg"><h1>マカセの3D迷路</h1><div>床を傾けて、玉をゴールへ（全3ステージ）<br>スマホ：本体を傾ける・画面をなぞる<br>PC：矢印キー</div><div id="bests" style="font-size:14px;color:#aab"></div><button id="start">スタート</button><button id="share" class="hide" style="background:#a98cff">結果をシェア</button></div>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from './lib/addons/loaders/GLTFLoader.js';
@@ -86,15 +91,19 @@ const faceTex = new THREE.CanvasTexture(fc); faceTex.colorSpace = THREE.SRGBColo
 const woodTex = new THREE.TextureLoader().load('assets/wood.jpg'); woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.colorSpace = THREE.SRGBColorSpace;
 const board = new THREE.Group(); scene.add(board);
 const ball = BALL.clone(); ball.scale.setScalar(0.7); scene.add(ball);
+let ghost = null;
+// マカセのゴースト（マカセのボットが走ったルートを半透明で再生）
+ghost = BALL.clone(); ghost.scale.setScalar(0.7); ghost.traverse(o => { if (o.isMesh) { o.material = new THREE.MeshBasicMaterial({ color: 0xb69cff, transparent: true, opacity: 0.75 }); o.castShadow = false; } }); ghost.visible = false; scene.add(ghost);
 const R = 0.35;
 let grid, W, H, start, goal, holes, stageNo = 0, movers = [];
 const pos = new THREE.Vector2(), vel = new THREE.Vector2();
-let fallCount = 0, pausedAt = 0; const say = t => document.getElementById('say').textContent = t;
+let shake = 0, total = 0, fallCount = 0, pausedAt = 0, rec = [], lastRec = 0, ghostData = null;
+fetch('assets/ghost.json').then(r => r.ok ? r.json() : null).then(d => ghostData = d).catch(() => {}); const say = t => document.getElementById('say').textContent = t;
 let tiltX = 0, tiltZ = 0, playing = false, t0 = 0, falling = 0;
 
 function cellXZ(c, r) { return [c - (W - 1) / 2, r - (H - 1) / 2]; }
 function build(n) {
-  board.clear(); grid = STAGES[n]; H = grid.length; W = grid[0].length; holes = []; movers = [];
+  board.clear(); if (ghost) ghost.visible = false; grid = STAGES[n]; H = grid.length; W = grid[0].length; holes = []; movers = [];
   const wood = woodTex.clone(); wood.needsUpdate = true; wood.repeat.set(W / 4, H / 4);
   const floor = new THREE.Mesh(new THREE.BoxGeometry(W, 0.3, H), new THREE.MeshStandardMaterial({ map: wood, color: [0xffffff, 0xd8e4ff, 0xffd8d0][n], roughness: 0.8 }));
   floor.position.y = -0.15; floor.receiveShadow = true; board.add(floor);
@@ -148,7 +157,7 @@ function collide() {
     const dx = pos.x - nx, dz = pos.y - nz, d = Math.hypot(dx, dz);
     if (d < R && d > 1e-6) {
       const ux = dx / d, uz = dz / d; pos.x += ux * (R - d); pos.y += uz * (R - d);
-      const vn = vel.x * ux + vel.y * uz; if (vn < 0) { if (vn < -1.2) beep(180 + Math.min(200, -vn * 40), 0.06, 'triangle', Math.min(0.25, -vn * 0.05)); vel.x -= 1.5 * vn * ux; vel.y -= 1.5 * vn * uz; }
+      const vn = vel.x * ux + vel.y * uz; if (vn < 0) { if (vn < -1.2) { beep(180 + Math.min(200, -vn * 40), 0.06, 'triangle', Math.min(0.25, -vn * 0.05)); shake = Math.max(shake, Math.min(0.15, -vn * 0.03)); } vel.x -= 1.5 * vn * ux; vel.y -= 1.5 * vn * uz; }
     }
   }
 }
@@ -164,13 +173,26 @@ let gyro = null, neutral = null, touch = null, touch0 = null;
 addEventListener('pointerdown', e => { if (playing) { touch0 = [e.clientX, e.clientY]; touch = [0, 0]; } });
 addEventListener('pointermove', e => { if (touch0) touch = [Math.max(-1, Math.min(1, (e.clientX - touch0[0]) / 80)), Math.max(-1, Math.min(1, (e.clientY - touch0[1]) / 80))]; });
 addEventListener('pointerup', () => { touch0 = null; touch = null; });
-addEventListener('deviceorientation', e => { if (e.beta != null) gyro = [e.beta, e.gamma]; });
+addEventListener('deviceorientation', e => { if (e.beta == null) return;
+  // スマホを横向きにしたときは、前後と左右の傾きが入れ替わる
+  const a = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  gyro = a === 90 ? [-e.gamma, e.beta] : a === -90 || a === 270 ? [e.gamma, -e.beta] : a === 180 ? [-e.beta, -e.gamma] : [e.beta, e.gamma]; });
+addEventListener('orientationchange', () => { neutral = null; setTimeout(() => { neutral = gyro ? [...gyro] : null; }, 300); });
+let roll = null;
+function startRoll() { if (roll || !ac) return; const n = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = ac.createBufferSource(); src.buffer = n; src.loop = true; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300; const g = ac.createGain(); g.gain.value = 0;
+  src.connect(f).connect(g).connect(ac.destination); src.start(); roll = { g, f }; }
+document.getElementById('share').onclick = async () => {
+  const text = `マカセの3D迷路を全クリア！ 合計${total.toFixed(2)}秒・落ちた回数${fallCount} #AIに任せてみた`, url = location.href.split('?')[0];
+  try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(text + ' ' + url); document.getElementById('share').textContent = 'コピーしました'; } } catch (e) {}
+};
 document.getElementById('start').onclick = async () => {
-  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  document.getElementById('share').classList.add('hide');
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)(); startRoll();
   if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) { try { await DeviceOrientationEvent.requestPermission(); } catch (e) {} }
   document.getElementById('msg').classList.add('hide'); neutral = gyro ? [...gyro] : null;
   if (stageNo >= STAGES.length) stageNo = 0;
-  fallCount = stageNo === 0 ? 0 : fallCount; say(['ワタシが作った迷路です。どうぞ','穴が増えました。落ちても知りません','最後です。人間には無理かもしれません'][stageNo]); build(stageNo); playing = true; t0 = performance.now(); lastPhys = t0; acc = 0;
+  fallCount = stageNo === 0 ? 0 : fallCount; say(['ワタシが作った迷路です。どうぞ','穴が増えました。落ちても知りません','最後です。人間には無理かもしれません'][stageNo]); build(stageNo); playing = true; t0 = performance.now(); lastPhys = t0; acc = 0; rec = []; lastRec = 0;
 };
 
 const MAXT = 0.25; let last = performance.now(), lastPhys = performance.now(), acc = 0;
@@ -195,17 +217,28 @@ function loop(now) {
         if (d < R && d > 1e-6) { pos.x += dx / d * (R - d); pos.y += dz / d * (R - d); vel.x += dx / d * 2; vel.y += dz / d * 2; } } }
     for (const [hx, hz] of holes) if (Math.hypot(pos.x - hx, pos.y - hz) < 0.3) falling = 1;
     if (Math.hypot(pos.x - goal[0], pos.y - goal[1]) < 0.4) {
-      playing = false; const t = ((now - t0) / 1000).toFixed(2);
+      playing = false; const t = ((now - t0) / 1000).toFixed(2); total = (stageNo === 0 ? 0 : total) + +t;
       let best = null; try { const k = 'maze3d_best_' + stageNo; best = +localStorage.getItem(k) || null; if (!best || +t < best) { localStorage.setItem(k, t); } } catch (e) {}
       stageNo++; burst(); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.25, 'square', 0.08), i * 90));
       const m = document.getElementById('msg'); m.classList.remove('hide');
-      m.querySelector('h1').textContent = stageNo >= STAGES.length ? `全クリア！ ${t}秒` : `STAGE ${stageNo} クリア ${t}秒`;
-      m.querySelector('div').innerHTML = (best && +t >= best ? `自己ベスト ${best.toFixed(2)}秒` : '自己ベスト更新！') + `<br>落ちた回数 ${fallCount}`;
+      m.querySelector('h1').textContent = stageNo >= STAGES.length ? `全クリア！ 合計${total.toFixed(2)}秒` : `STAGE ${stageNo} クリア ${t}秒`;
+      const all = stageNo >= STAGES.length, gd = ghostData && ghostData[stageNo - 1];
+      const mt = !ghostData ? null : all ? ghostData.reduce((a, g) => a + g.t[g.t.length - 1], 0) : gd ? gd.t[gd.t.length - 1] : null;
+      const mine = all ? total : +t;
+      m.querySelector('div').innerHTML = (best && +t >= best ? `自己ベスト ${best.toFixed(2)}秒` : '自己ベスト更新！') + `<br>落ちた回数 ${fallCount}`
+        + (mt ? `<br>マカセのボット${all ? '（合計）' : ''} ${mt.toFixed(2)}秒 → ` + (mine < mt ? '<b style="color:#6cf0a0">あなたの勝ち</b>' : '<b style="color:#ff8c5a">マカセの勝ち</b>') : '');
+      say(mt && mine < mt ? '……再計算します' : '計算どおりです');
       m.querySelector('button').textContent = stageNo >= STAGES.length ? 'もう一度' : '次へ';
+      document.getElementById('share').classList.toggle('hide', stageNo < STAGES.length);
     }
-    document.getElementById('time').textContent = ((now - t0) / 1000).toFixed(2);
-    document.getElementById('stage').textContent = 'STAGE ' + (stageNo + 1);
+    const el = (now - t0) / 1000;
+    if (el - lastRec >= 0.05) { rec.push([+el.toFixed(2), +pos.x.toFixed(3), +pos.y.toFixed(3)]); lastRec = el; }
+    const gd = ghostData && ghostData[stageNo];
+    if (gd && ghost) { let i = 0; while (i < gd.t.length - 1 && gd.t[i + 1] < el) i++; const p = new THREE.Vector3(gd.x[i], R, gd.z[i]).applyEuler(board.rotation); ghost.position.copy(p); ghost.visible = true; }
+    document.getElementById('time').textContent = el.toFixed(2);
+    document.getElementById('stage').textContent = 'STAGE ' + Math.min(stageNo + 1, STAGES.length);
   }
+  if (roll) { const sp = (playing && !falling) ? Math.hypot(vel.x, vel.y) : 0; roll.g.gain.value += (Math.min(0.12, sp * 0.03) - roll.g.gain.value) * 0.2; roll.f.frequency.value = 200 + sp * 120; }
   if (falling === 1) { fallCount++; beep(300, 0.5, 'sine', 0.2); setTimeout(() => beep(150, 0.4, 'sine', 0.15), 120); say(['落ちましたね。重力のせいです','また穴です。人間らしいですね','その穴、ワタシが置きました'][fallCount % 3]); }
   if (falling) { falling += dt; ball.position.y -= falling * 0.3; if (falling > 0.8) reset(); }
   else {
@@ -218,6 +251,8 @@ function loop(now) {
     if (m.position.y < -3) { scene.remove(m); bits.splice(i, 1); } }
   for (const mv of movers) { mv.x = mv.ax + (mv.bx - mv.ax) * (0.5 - 0.5 * Math.cos(now / 900)); mv.m.position.set(mv.x, 0.3, mv.z); }
   board.children.forEach(o => { if (o.userData.goal) o.rotation.y += dt * 1.5; if (o.userData.mk) o.position.y = Math.sin(now / 400) * 0.08; });
+  // 壁に強く当たったら、画面を少しゆらす
+  if (shake > 0.002) { camera.position.x = (Math.random() - 0.5) * shake; shake *= 0.85; } else if (camera.position.x) camera.position.x = 0;
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
@@ -228,7 +263,7 @@ try { const b = [0, 1, 2].map(i => localStorage.getItem('maze3d_best_' + i)); if
 // 別のアプリに切り替えたら一時停止
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pausedAt = performance.now(); } else if (pausedAt) { const d = performance.now() - pausedAt; t0 += d; lastPhys = performance.now(); pausedAt = 0; } });
 // テスト用：ボットが状態を読めるように
-window.game = { get pos() { return [pos.x, pos.y]; }, get vel() { return [vel.x, vel.y]; }, get grid() { return grid; }, get stage() { return stageNo; }, get playing() { return playing; }, get falling() { return falling; }, cell: cellXZ, get W() { return W; }, get H() { return H; } };
+window.game = { get rec() { return rec; }, get pos() { return [pos.x, pos.y]; }, get vel() { return [vel.x, vel.y]; }, get grid() { return grid; }, get stage() { return stageNo; }, get playing() { return playing; }, get falling() { return falling; }, cell: cellXZ, get W() { return W; }, get H() { return H; } };
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fitCamera(); });
 </script>
 </body>
