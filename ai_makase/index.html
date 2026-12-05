@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>マカセが作ったゲーム｜AIに任せてみた</title>
+<meta name="description" content="YouTube「AIに任せてみた」で、AIのマカセが作ったゲームの一覧。どれもスマホのブラウザでそのまま遊べます。">
+<meta property="og:title" content="マカセが作ったゲーム｜AIに任せてみた">
+<meta property="og:description" content="AIのマカセが作ったゲームの一覧。作るのにかかった時間は13.8秒から55分55秒。">
+<meta property="og:image" content="https://sazitor.github.io/60s_python/ai_makase/maze3d/keyart_og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+  /* 「AIに任せてみた」のゲーム共通の色と文字（3D迷路と同じ） */
+  :root{--night:#1E2B4D;--night2:#141C33;--maple:#FFE6C7;--maple2:#E9C9A3;--wall:#FF6A2A;--line:#ffe6c722}
+  *{box-sizing:border-box}
+  html{background:var(--night2)}
+  body{margin:0;min-height:100vh;background:linear-gradient(var(--night) 0,var(--night2) 900px);color:var(--maple);font:500 15px/1.7 "M PLUS Rounded 1c",system-ui,sans-serif}
+  .disp{font-family:"Dela Gothic One","M PLUS Rounded 1c",sans-serif;font-weight:400;font-feature-settings:"tnum"}
+  main{max-width:640px;margin:0 auto;padding:max(40px,env(safe-area-inset-top)) 20px 48px}
+  h1{margin:0 0 12px;font-size:clamp(38px,11vw,60px);line-height:1.05;letter-spacing:.01em}
+  .lead{margin:0 0 32px;color:var(--maple2);max-width:30em}
+  /* 時間のものさし：このページで一番目立たせる所 */
+  figure{margin:0 0 36px}
+  figcaption{font-size:13px;color:var(--maple2);margin-bottom:34px}
+  #ruler{display:block;width:100%;overflow:visible}
+  #ruler text{fill:var(--maple2);font:500 11px "M PLUS Rounded 1c",sans-serif}
+  #ruler .end{fill:var(--maple);font-weight:800;font-size:12px}
+  #ruler .tm{font-family:"Dela Gothic One",sans-serif;font-size:15px;fill:var(--maple)}
+  ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+  li{border-bottom:1px solid var(--line)}
+  li a{display:grid;grid-template-columns:64px 1fr auto;gap:16px;align-items:center;padding:14px 4px;color:inherit;text-decoration:none;border-radius:12px}
+  li a:hover{background:#ffffff08}
+  li a:focus-visible{outline:3px solid var(--maple);outline-offset:2px}
+  li img{width:64px;height:92px;object-fit:cover;object-position:top;border-radius:8px;display:block;background:#0003}
+  .t{font-size:22px;line-height:1.1}
+  .t small{font:800 11px "M PLUS Rounded 1c",sans-serif;color:var(--maple2);margin-left:6px}
+  .none{font:500 13px "M PLUS Rounded 1c",sans-serif;color:var(--maple2)}
+  h2{margin:4px 0 2px;font-size:17px;font-weight:800;line-height:1.35}
+  li p{margin:0;font-size:13px;line-height:1.6;color:var(--maple2)}
+  .go{font-weight:800;color:var(--wall);font-size:15px;padding-right:4px}
+  footer{margin-top:36px;font-size:13px;color:var(--maple2);line-height:1.9}
+  footer a{color:var(--maple)}
+  @media (max-width:380px){li a{grid-template-columns:52px 1fr auto;gap:12px}li img{width:52px;height:75px}}
+</style>
+</head>
+<body>
+<main>
+  <h1 class="disp">マカセが<br>作ったゲーム</h1>
+  <p class="lead">YouTube「AIに任せてみた」で、AIのマカセが作ったゲームです。どれもスマホのブラウザで、そのまま遊べます。</p>
+
+  <figure>
+    <figcaption>作るのにかかった時間（実測）</figcaption>
+    <svg id="ruler" role="img" aria-label="作るのにかかった時間。最短はハイ＆ローの13.8秒、最長は3D迷路の55分55秒"></svg>
+  </figure>
+
+  <ol id="list"></ol>
+
+  <footer>
+    時間は、動画の中で実測した制作時間です。もぐらたたきは測れていません。<br>
+    動画：YouTube「<a href="https://www.youtube.com/@60s_ai_lab">60秒AIラボ</a>」　コード：<a href="https://github.com/sazitor/60s_python/tree/main/ai_makase">GitHub</a>
+  </footer>
+</main>
+<script>
+// 作るのにかかった時間（秒）は、動画で出した実測値
+const GAMES = [
+  { id: 'highlow', name: 'ハイ＆ロー', sec: 13.8, desc: '次のカードが今より高いか低いかを当てる。何連続いけるか。' },
+  { id: 'reflex', name: '反射神経ゲーム', sec: 14.5, desc: '緑になったらタップ。黄色はフェイント。5回の平均で勝負。' },
+  { id: 'snake', name: 'スネーク', sec: 14.8, desc: 'エサを食べて伸びるヘビを、壁にも自分にもぶつけずに。' },
+  { id: 'typing', name: 'タイピング30秒', sec: 15.8, desc: '30秒で、出てくる言葉をいくつ打てるか。' },
+  { id: 'tarot', name: 'タロット占い', sec: 24.3, desc: '大アルカナ22枚から3枚引いて、過去・現在・未来を占う。' },
+  { id: 'breakout', name: 'ブロック崩し', sec: 278, desc: '絵は別のAI「ミューズ」が担当。ボールが永遠に落ちるバグもあった。' },
+  { id: 'maze3d', name: '3D迷路', sec: 3355, desc: 'スマホを傾けて玉を転がす。紫の玉はマカセのボット。全4ステージ。' },
+  { id: 'mole', name: 'もぐらたたき', sec: null, desc: '出てきたもぐらを、20秒でどれだけたたけるか。' },
+];
+const fmt = s => s < 60 ? `${s}秒` : `${Math.floor(s / 60)}分${String(Math.round(s % 60)).padStart(2, '0')}秒`;
+
+document.getElementById('list').innerHTML = GAMES.map(g => `<li><a href="./${g.id}/">
+  <img src="thumbs/${g.id}.jpg" alt="" width="64" height="92" loading="lazy">
+  <div>${g.sec ? `<div class="t disp">${fmt(g.sec)}<small>で完成</small></div>` : '<div class="none">時間は記録なし</div>'}<h2>${g.name}</h2><p>${g.desc}</p></div>
+  <span class="go">遊ぶ</span></a></li>`).join('');
+
+// ものさし：10秒〜1時間の対数目盛り。近い点は上に積む
+function drawRuler() {
+  const svg = document.getElementById('ruler'), W = svg.clientWidth || 340, pad = 8, base = 96, r = 7;
+  const lo = Math.log10(10), hi = Math.log10(3600), X = s => pad + (Math.log10(s) - lo) / (hi - lo) * (W - pad * 2);
+  let out = `<line x1="${pad}" x2="${W - pad}" y1="${base}" y2="${base}" stroke="#ffe6c755" stroke-width="2"/>`;
+  for (const [s, l] of [[10, '10秒'], [60, '1分'], [600, '10分'], [3600, '1時間']]) {
+    const x = X(s); out += `<line x1="${x}" x2="${x}" y1="${base}" y2="${base + 6}" stroke="#ffe6c755" stroke-width="2"/><text x="${x}" y="${base + 22}" text-anchor="${s === 10 ? 'start' : s === 3600 ? 'end' : 'middle'}">${l}</text>`;
+  }
+  const pts = GAMES.filter(g => g.sec).map(g => ({ ...g, x: X(g.sec) })), placed = [];
+  for (const p of pts) { let lvl = 0; while (placed.some(q => q.lvl === lvl && Math.abs(q.x - p.x) < r * 2 + 1)) lvl++; p.lvl = lvl; placed.push(p); }
+  for (const p of pts) out += `<circle cx="${p.x}" cy="${base - r - 2 - p.lvl * (r * 2 + 2)}" r="${r}" fill="#FF6A2A"><title>${p.name} ${fmt(p.sec)}</title></circle>`;
+  const a = pts[0], b = pts[pts.length - 1], top = base - r * 2 - 4 - Math.max(...pts.map(p => p.lvl)) * (r * 2 + 2);
+  out += `<text class="tm" x="${a.x - r}" y="${top - 26}">${fmt(a.sec)}</text><text class="end" x="${a.x - r}" y="${top - 8}">${a.name}</text>`;
+  out += `<text class="tm" x="${b.x + r}" y="${base - r * 2 - 30}" text-anchor="end">${fmt(b.sec)}</text><text class="end" x="${b.x + r}" y="${base - r * 2 - 12}" text-anchor="end">${b.name}</text>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${base + 28}`); svg.setAttribute('height', base + 28); svg.innerHTML = out;
+}
+drawRuler(); addEventListener('resize', drawRuler);
+</script>
+</body>
+</html>
