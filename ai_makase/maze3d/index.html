@@ -23,7 +23,7 @@
 <body>
 <div id="hud"><div class="big" id="stage">STAGE 1</div><div id="time">0.00</div><div id="rival" style="font-size:13px;color:#b69cff;opacity:.9">紫の玉＝マカセのボット</div></div>
 <div id="say" style="position:fixed;bottom:28px;left:16px;right:16px;text-align:center;font-size:17px;color:#ffd2bd"></div>
-<div id="msg"><h1>マカセの3D迷路</h1><div>床を傾けて、玉をゴールへ（全3ステージ）<br>スマホ：本体を傾ける・画面をなぞる<br>PC：矢印キー</div><div id="bests" style="font-size:14px;color:#aab"></div><button id="start">スタート</button><button id="share" class="hide" style="background:#a98cff">結果をシェア</button></div>
+<div id="msg"><h1>マカセの3D迷路</h1><div>床を傾けて、玉をゴールへ（全3ステージ）<br>スマホ：本体を傾ける・画面をなぞる<br>PC：矢印キー</div><div id="bests" style="font-size:14px;color:#aab"></div><div id="sel" style="display:flex;gap:8px"></div><button id="start">スタート</button><button id="share" class="hide" style="background:#a98cff">結果をシェア</button></div>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from './lib/addons/loaders/GLTFLoader.js';
@@ -259,6 +259,10 @@ function loop(now) {
 stageNo = Math.max(0, Math.min(STAGES.length - 1, (+new URLSearchParams(location.search).get('stage') || 1) - 1));
 build(stageNo);
 requestAnimationFrame(loop);
+// クリアしたステージは、次から選んで遊べる
+try { const sel = document.getElementById('sel'); [0, 1, 2].forEach(i => { if (i > 0 && !localStorage.getItem('maze3d_best_' + (i - 1))) return; const b = document.createElement('button');
+  b.textContent = 'S' + (i + 1); b.style.cssText = 'font-size:15px;padding:8px 14px;background:#2a3550'; b.onclick = () => { stageNo = i; document.getElementById('start').click(); }; sel.appendChild(b); });
+  if (sel.children.length < 2) sel.innerHTML = ''; } catch (e) {}
 try { const b = [0, 1, 2].map(i => localStorage.getItem('maze3d_best_' + i)); if (b.some(Boolean)) document.getElementById('bests').textContent = '自己ベスト ' + b.map((v, i) => `S${i + 1}: ${v ? v + '秒' : '-'}`).join(' / '); } catch (e) {}
 // 別のアプリに切り替えたら一時停止
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pausedAt = performance.now(); } else if (pausedAt) { const d = performance.now() - pausedAt; t0 += d; lastPhys = performance.now(); pausedAt = 0; } });
