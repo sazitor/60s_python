@@ -1,0 +1,36 @@
+/* カードのテーブル（ハイ＆ロー・タロット共通）。シリーズ共通の色と文字（デザイン方針.md） */
+:root{--night:#1E2B4D;--night2:#141C33;--maple:#FFE6C7;--maple2:#E9C9A3;--wall:#FF6A2A;--wall-edge:#B3420F;--mk:#B69CFF;--goal:#4BEA8B}
+html,body{margin:0;height:100%;background:var(--night2);overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+body{font-family:"M PLUS Rounded 1c",system-ui,sans-serif;font-weight:500;color:var(--maple)}
+.disp{font-family:"Dela Gothic One","M PLUS Rounded 1c",sans-serif;font-weight:400;font-feature-settings:"tnum"}
+/* 動画と同じ 540×960 の座標。画面の高さに合わせて拡大し、細い画面では左右を切る */
+#stage{position:absolute;left:0;top:0;width:540px;height:960px;transform-origin:0 0;overflow:hidden}
+#stage video,#stage .poster{position:absolute;inset:0;width:540px;height:960px;object-fit:cover;display:block}
+#stage .poster{z-index:1}
+#stage video{z-index:2;opacity:0}
+#stage video.on{opacity:1}
+.layer{position:absolute;inset:0;z-index:5;pointer-events:none}
+.layer>*{pointer-events:auto}
+/* 上の暗い所：見出しと数字 */
+.top{position:absolute;left:60px;right:60px;top:34px;text-align:center}
+.top h1{margin:0;font-size:34px;letter-spacing:.02em;color:var(--maple);text-shadow:0 3px 0 #0006}
+.top .sub{margin-top:6px;font-size:15px;color:var(--maple2)}
+.shufname{position:absolute;left:0;right:0;top:250px;text-align:center;font-size:22px;color:var(--maple);opacity:0;transition:opacity .25s;text-shadow:0 2px 6px #000a}
+.shufname.on{opacity:1}
+/* カード：山札の位置から滑り出て、起き上がりながらめくれる */
+.card{position:absolute;transform-style:preserve-3d;transition:left .42s cubic-bezier(.2,.8,.25,1),top .42s cubic-bezier(.2,.8,.25,1),transform .5s cubic-bezier(.3,.7,.3,1),opacity .3s}
+.card .f{position:absolute;inset:0;border-radius:9px;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-size:cover;background-position:center;box-shadow:0 10px 22px #0009}
+.card .f.front{transform:rotateY(180deg)}
+.card.flat{transform:rotateX(38deg) scale(.92)}
+.card.up{transform:rotateX(0) rotateY(0)}
+.card.open{transform:rotateX(0) rotateY(180deg)}
+.card.open.rev{transform:rotateX(0) rotateY(180deg) rotateZ(180deg)}
+/* ボタン：3D迷路と同じ積み木の形 */
+.btns{position:absolute;left:70px;right:70px;display:flex;gap:14px}
+.btn{flex:1;font:800 22px "M PLUS Rounded 1c",sans-serif;padding:16px 10px;border:0;border-radius:14px;cursor:pointer;background:var(--wall);color:#fff;box-shadow:0 7px 0 var(--wall-edge);transform:translateY(0)}
+.btn:active{transform:translateY(5px);box-shadow:0 2px 0 var(--wall-edge)}
+.btn.ghost{background:#1E2B4Dcc;color:var(--maple);box-shadow:0 0 0 2px #ffe6c766 inset}
+.btn:disabled{opacity:.35;pointer-events:none}
+.btn:focus-visible{outline:3px solid var(--maple);outline-offset:3px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}

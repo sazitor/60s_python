@@ -1,49 +1,96 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AIが作ったハイ＆ロー</title>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ハイ＆ロー｜AIに任せてみた</title>
+<meta name="description" content="AIのマカセが作ったハイ＆ロー。Blenderで作ったシャッフルで混ぜてから、次のカードが高いか低いかを当てます。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../cards_common/table.css">
 <style>
-body{margin:0;min-height:100vh;background:#0F111A;color:#F2F3F7;font-family:system-ui,sans-serif;text-align:center;user-select:none}
-h1{margin:14px 0 6px;font-size:24px;color:#FFB86B}
-#hud{font-weight:800;font-size:18px}
-#table{display:flex;justify-content:center;gap:18px;margin:18px 0}
-.card{width:120px;height:170px;border-radius:12px;background:#fff;color:#111;font-size:44px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 18px #0008}
-.card.red{color:#E53935}.card.back{background:repeating-linear-gradient(45deg,#2E3550 0 10px,#3A4266 10px 20px);color:transparent}
-.card small{font-size:30px}
-#res{font-size:26px;font-weight:900;color:#FFD84A;min-height:34px}
-button{font-size:20px;font-weight:800;padding:10px 26px;border-radius:22px;border:0;margin:6px;background:#FFB86B;color:#0F111A}
-button:disabled{opacity:.4}
-#left{color:#9AA0B4;font-size:15px;margin-top:6px}
-</style></head><body>
-<h1>ハイ＆ロー</h1><div id="hud">連続正解 <span id="st">0</span>　ベスト <span id="best">0</span></div>
-<div id="table"><div id="now" class="card back"></div><div id="next" class="card back"></div></div>
-<div id="res">次のカードは、今より高い？低い？</div>
-<button id="hi" disabled>ハイ ▲</button><button id="lo" disabled>ロー ▼</button><br>
-<button id="go">スタート</button>
-<div id="left"></div>
-<script>
-const SUITS=['♠','♥','♦','♣'],NAME={1:'A',11:'J',12:'Q',13:'K'};
-let deck=[],cur=null,streak=0,best=+(localStorage.getItem('hlBest')||0),busy=false;
-document.getElementById('best').textContent=best;
-// フィッシャー–イェーツのシャッフル（どの並びも同じ確率）
-function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-function newDeck(){const d=[];for(const s of SUITS)for(let n=1;n<=13;n++)d.push({s,n});return shuffle(d);}
-function show(el,c){el.className='card'+(c.s==='♥'||c.s==='♦'?' red':'');el.innerHTML=(NAME[c.n]||c.n)+'<small>'+c.s+'</small>';}
-function hide(el){el.className='card back';el.innerHTML='';}
-function left(){document.getElementById('left').textContent='山札 残り'+deck.length+'枚';}
-function start(){deck=newDeck();cur=deck.pop();streak=0;busy=false;show(document.getElementById('now'),cur);hide(document.getElementById('next'));
- document.getElementById('st').textContent=0;document.getElementById('res').textContent='次のカードは、今より高い？低い？';
- document.getElementById('hi').disabled=document.getElementById('lo').disabled=false;left();}
-function guess(up){if(busy||!cur)return;busy=true;
- if(!deck.length)deck=newDeck();
- const nx=deck.pop();show(document.getElementById('next'),nx);left();
- const ok=nx.n===cur.n?null:(nx.n>cur.n)===up;
- const r=document.getElementById('res');
- if(ok===null){r.textContent='同じ数字！ノーカウント';}
- else if(ok){streak++;document.getElementById('st').textContent=streak;r.textContent='⭕ 正解！';
-   if(streak>best){best=streak;localStorage.setItem('hlBest',best);document.getElementById('best').textContent=best;}}
- else{r.textContent='❌ はずれ　連続'+streak+'回';document.getElementById('hi').disabled=document.getElementById('lo').disabled=true;cur=null;busy=false;return;}
- setTimeout(()=>{cur=nx;show(document.getElementById('now'),cur);hide(document.getElementById('next'));busy=false;},700);}
-document.getElementById('hi').onclick=()=>guess(true);
-document.getElementById('lo').onclick=()=>guess(false);
-document.getElementById('go').onclick=start;
-</script></body></html>
+  #hud{margin-top:10px;font-size:15px;color:var(--maple2)}
+  #hud b{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:24px;color:var(--maple);margin:0 4px}
+  #res{position:absolute;left:40px;right:40px;top:150px;text-align:center;font-size:40px;line-height:1.1;text-shadow:0 3px 0 #0007;min-height:44px}
+  #res.win{color:var(--goal)} #res.lose{color:var(--mk)} #res.tie{color:var(--maple)}
+  #msg{position:absolute;left:60px;right:60px;top:208px;text-align:center;font-size:16px;color:var(--maple2)}
+  #left{position:absolute;left:0;right:0;top:548px;text-align:center;font-size:13px;color:var(--maple2);text-shadow:0 1px 3px #000}
+  .btns{top:852px}
+</style></head>
+<body>
+<div id="stage">
+  <img class="poster" src="../cards_common/table_riffle.jpg" alt="">
+  <video id="vid" playsinline preload="auto"></video>
+  <div class="layer">
+    <div class="top"><h1 class="disp">ハイ＆ロー</h1><div id="hud">連続<b id="st">0</b>　ベスト<b id="best">0</b></div></div>
+    <div class="shufname disp"></div>
+    <div id="res" class="disp"></div>
+    <div id="msg">Blenderで作った4種類のシャッフルから、どれかで混ぜます</div>
+    <div id="left"></div>
+    <div class="btns" id="startbox"><button class="btn" id="go">シャッフルして始める</button></div>
+    <div class="btns hide" id="playbox"><button class="btn" id="hi">ハイ ▲</button><button class="btn" id="lo">ロー ▼</button></div>
+  </div>
+</div>
+<script type="module">
+import { fit, playShuffle, deal, wait } from '../cards_common/table.js';
+fit();
+const $ = id => document.getElementById(id);
+const SUITS = ['spade', 'heart', 'diamond', 'club'], RANK = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' };
+const IMG = c => `../cards_common/trump/${RANK[c.n] || c.n}_${c.s}.jpg`, BACK = '../cards_common/trump/back.jpg';
+const SHUFFLES = ['riffle', 'hindu', 'overhand', 'faro'];
+const W = 170, H = 238, NOW = [160, 700], NEXT = [380, 700];
+let deck = [], cur = null, curEl = null, streak = 0, busy = false, last = '';
+let best = 0; try { best = +(localStorage.getItem('hlBest') || 0); } catch (e) {}
+$('best').textContent = best;
+
+// フィッシャー–イェーツのシャッフル（どの並びも同じ確率）。見た目のシャッフルは動画、中身はこれ
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function newDeck() { const d = []; for (const s of SUITS) for (let n = 1; n <= 13; n++) d.push({ s, n }); return shuffle(d); }
+const left = () => $('left').textContent = `山札 残り${deck.length}枚`;
+const say = (t, cls = '') => { $('res').textContent = t; $('res').className = 'disp ' + cls; };
+function pickShuffle() { const c = SHUFFLES.filter(s => s !== last); last = c[Math.floor(Math.random() * c.length)]; return last; }
+
+async function start() {
+  if (busy) return; busy = true;
+  $('startbox').classList.add('hide'); $('playbox').classList.add('hide');
+  document.querySelectorAll('.card').forEach(c => c.drop?.()); say(''); $('msg').textContent = ''; $('left').textContent = '';
+  streak = 0; $('st').textContent = 0;
+  await playShuffle(pickShuffle());
+  deck = newDeck(); left();
+  cur = deck.pop(); left();
+  curEl = deal({ x: NOW[0], y: NOW[1], w: W, h: H, back: BACK, front: IMG(cur) });
+  await wait(480); curEl.open(); await wait(500);
+  $('msg').textContent = '次のカードは、今より高い？低い？';
+  $('playbox').classList.remove('hide'); busy = false;
+}
+
+async function guess(up) {
+  if (busy || !cur) return; busy = true;
+  $('hi').disabled = $('lo').disabled = true;
+  if (!deck.length) {                       // 山札が切れたら、もう一度シャッフル
+    $('msg').textContent = '山札がなくなったので、シャッフルします';
+    await playShuffle(pickShuffle()); deck = newDeck().filter(c => !(c.s === cur.s && c.n === cur.n));
+  }
+  const nx = deck.pop(); left();
+  const el = deal({ x: NEXT[0], y: NEXT[1], w: W, h: H, back: BACK, front: IMG(nx) });
+  await wait(480); el.open(); await wait(520);
+  const ok = nx.n === cur.n ? null : (nx.n > cur.n) === up;
+  if (ok === false) {
+    say('はずれ', 'lose'); $('msg').textContent = `連続${streak}回で終わり。`;
+    $('playbox').classList.add('hide'); $('go').textContent = 'もう一度シャッフル'; $('startbox').classList.remove('hide');
+    cur = null; busy = false; $('hi').disabled = $('lo').disabled = false; return;
+  }
+  if (ok) {
+    streak++; $('st').textContent = streak; say('正解', 'win');
+    if (streak > best) { best = streak; $('best').textContent = best; try { localStorage.setItem('hlBest', best); } catch (e) {} }
+  } else say('同じ数字。ノーカウント', 'tie');
+  await wait(650);
+  curEl.drop(); el.moveTo(NOW[0], NOW[1]); curEl = el; cur = nx;
+  await wait(420); say(''); $('msg').textContent = '次のカードは、今より高い？低い？';
+  $('hi').disabled = $('lo').disabled = false; busy = false;
+}
+$('go').onclick = start;
+$('hi').onclick = () => guess(true);
+$('lo').onclick = () => guess(false);
+addEventListener('keydown', e => { if (e.key === 'ArrowUp') guess(true); if (e.key === 'ArrowDown') guess(false); });
+window.game = { get streak() { return streak; }, get cur() { return cur; } };
+</script>
+</body></html>
