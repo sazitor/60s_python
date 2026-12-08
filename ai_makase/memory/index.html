@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>神経衰弱｜AIに任せてみた</title>
+<meta name="description" content="AIのマカセと神経衰弱で対戦。マカセは一度見たカードを全部覚えています。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../cards_common/table.css">
+<style>
+  #score{display:flex;justify-content:center;gap:26px;margin-top:10px;font-size:15px;color:var(--maple2)}
+  #score div{padding:4px 14px;border-radius:12px;transition:background .25s}
+  #score div.turn{background:#ffe6c722;box-shadow:0 0 0 2px #ffe6c766 inset;color:var(--maple)}
+  #score b{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:26px;margin-left:6px}
+  #score .mk b{color:var(--mk)} #score .me b{color:var(--goal)}
+  #msg{position:absolute;left:30px;right:30px;top:850px;text-align:center;font-size:17px;color:var(--maple);text-shadow:0 2px 4px #000}
+  #res{position:absolute;left:30px;right:30px;top:400px;text-align:center;font-size:58px;line-height:1.1;text-shadow:0 4px 0 #000a;z-index:9;pointer-events:none;background:#141C33d9;border-radius:24px;padding:18px 0}
+  #res:empty{display:none}
+  #res.win{color:var(--goal)} #res.lose{color:var(--mk)} #res.tie{color:var(--maple)}
+  .card{cursor:pointer}
+  .card.got{pointer-events:none}
+  .card.got .f.front{filter:brightness(.62)}
+  .card.mkgot .f.front{box-shadow:0 0 0 4px var(--mk),0 8px 16px #0008}
+  .card.megot .f.front{box-shadow:0 0 0 4px var(--goal),0 8px 16px #0008}
+  .btns{top:870px}
+</style></head>
+<body>
+<div id="stage">
+  <img class="poster" src="../cards_common/table_riffle.jpg" alt="">
+  <video id="vid" playsinline preload="auto"></video>
+  <div class="layer">
+    <div class="top"><h1 class="disp">神経衰弱</h1>
+      <div id="score"><div class="me" id="pme">あなた<b id="sme">0</b></div><div class="mk" id="pmk">マカセ<b id="smk">0</b></div></div></div>
+    <div class="shufname disp"></div>
+    <div id="res" class="disp"></div>
+    <div id="msg">マカセは、一度見たカードを全部覚えます</div>
+    <div class="btns" id="startbox"><button class="btn" id="go">シャッフルして始める</button></div>
+  </div>
+</div>
+<script type="module">
+import { fit, playShuffle, deal, wait, sfx } from '../cards_common/table.js';
+fit();
+const $$ = id => document.getElementById(id);
+if (new URLSearchParams(location.search).get('me')) $$('pme').firstChild.textContent = new URLSearchParams(location.search).get('me');
+const $ = id => document.getElementById(id);
+const SUITS = { red: ['heart', 'diamond'], black: ['spade', 'club'] }, RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const BACK = '../cards_common/trump/back.jpg';
+// 4×4＝16枚（8組）。同じ数字・同じ色の2枚が1組
+const COLS = 4, ROWS = 4, CW = 96, CH = 134, GX = 112, GY = 148, X0 = 270 - GX * 1.5, Y0 = 210 + CH / 2 + 20;
+const P = new URLSearchParams(location.search);
+const DEMO = P.has('demo');           // 録画用：両方ボット（あなた側＝覚える確率 P.get('mem')）
+const MEM_ME = +(P.get('mem') || 0.5), SEED = P.get('seed');
+let rnd = Math.random;
+if (SEED) { let s = +SEED >>> 0; rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }; }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+let cards = [], els = [], score = { me: 0, mk: 0 }, turn = 'me', busy = true, open = [], log = [];
+const memory = { me: new Map(), mk: new Map() };   // 位置 → カード名（見たもの）
+const say = (t, cls = '') => { $('res').textContent = t; $('res').className = 'disp ' + cls; };
+function showTurn() { $('pme').classList.toggle('turn', turn === 'me'); $('pmk').classList.toggle('turn', turn === 'mk'); }
+function remember(i) {   // 開いたカードを、両者が見る。マカセは必ず覚える。あなた側のボットは確率で覚える
+  memory.mk.set(i, cards[i].key);
+  if (!DEMO || rnd() < MEM_ME) memory.me.set(i, cards[i].key);
+}
+
+async function start() {
+  $('startbox').classList.add('hide'); say(''); $('msg').textContent = '';
+  els.forEach(e => e.drop()); els = []; score = { me: 0, mk: 0 }; $('sme').textContent = 0; $('smk').textContent = 0;
+  memory.me.clear(); memory.mk.clear(); log = [];
+  await playShuffle('riffle');
+  const ranks = shuffle(RANKS.slice()).slice(0, 8);
+  cards = shuffle(ranks.flatMap((r, k) => { const c = k % 2 ? 'red' : 'black'; return SUITS[c].map(s => ({ r, s, key: r + c })); }));
+  for (let i = 0; i < 16; i++) {
+    const x = X0 + (i % COLS) * GX, y = Y0 + Math.floor(i / COLS) * GY, c = cards[i];
+    const el = deal({ x, y, w: CW, h: CH, back: BACK, front: `../cards_common/trump/${c.r}_${c.s}.jpg` });
+    el.onclick = () => pick(i, 'me'); els.push(el); await wait(70);
+  }
+  await wait(500);
+  turn = rnd() < 0.5 ? 'me' : 'mk'; showTurn();
+  $('msg').textContent = turn === 'me' ? 'あなたの番。2枚めくってください' : 'マカセの番';
+  busy = false; next();
+}
+
+async function pick(i, who) {
+  if (busy && who === 'me' && !DEMO) return;
+  if (who !== turn || cards[i].got || open.includes(i) || open.length >= 2) return;
+  open.push(i); els[i].open(); remember(i);
+  if (open.length < 2) return;
+  busy = true; await wait(650);
+  const [a, b] = open, ok = cards[a].key === cards[b].key;
+  log.push({ who, a, b, ok });
+  if (ok) {
+    cards[a].got = cards[b].got = true; score[who]++; $('s' + who).textContent = score[who];
+    for (const k of [a, b]) { els[k].classList.add(who + 'got'); setTimeout(() => els[k].classList.add('got'), 700); }
+    sfx('deal'); $('msg').textContent = (who === 'me' ? $('pme').firstChild.textContent : 'マカセ') + 'がそろえた。もう一度';
+  } else {
+    await wait(250); for (const k of [a, b]) { els[k].classList.remove('open'); els[k].classList.add('up'); }
+    turn = who === 'me' ? 'mk' : 'me'; showTurn();
+    $('msg').textContent = turn === 'me' ? $('pme').firstChild.textContent + 'の番' : 'マカセの番';
+  }
+  open = []; await wait(450);
+  if (score.me + score.mk === 8) return finish();
+  busy = false; next();
+}
+
+// ボット：覚えている中に1組あれば取る。なければ知らないカードを1枚。その相方を覚えていれば取る
+function botMove(who) {
+  const mem = memory[who], left = cards.map((c, i) => i).filter(i => !cards[i].got);
+  const known = left.filter(i => mem.has(i)), unknown = left.filter(i => !mem.has(i));
+  for (const i of known) for (const j of known) if (i < j && mem.get(i) === mem.get(j)) return [i, j];
+  const a = unknown.length ? unknown[Math.floor(rnd() * unknown.length)] : known[0];
+  return [a, null];
+}
+async function next() {
+  if (turn === 'mk' || DEMO) {
+    busy = true; const who = turn; await wait(DEMO ? 350 : 700);
+    let [a, b] = botMove(who); busy = false; await pick(a, who) ;
+    if (b === null) {     // 1枚目を見てから2枚目を決める
+      const mem = memory[who], key = cards[a].key;
+      const pair = cards.map((c, i) => i).find(i => i !== a && !cards[i].got && mem.get(i) === key);
+      const rest = cards.map((c, i) => i).filter(i => i !== a && !cards[i].got);
+      const unk = rest.filter(i => !mem.has(i));
+      b = pair ?? (unk.length ? unk[Math.floor(rnd() * unk.length)] : rest[0]);
+    }
+    await wait(DEMO ? 300 : 550); pick(b, who);
+  }
+}
+function finish() {
+  const r = score.me > score.mk ? [$('pme').firstChild.textContent + 'の勝ち', 'win'] : score.me < score.mk ? ['マカセの勝ち', 'lose'] : ['引き分け', 'tie'];
+  say(r[0], r[1]); $('msg').textContent = `${score.me}組 対 ${score.mk}組`;
+  $('go').textContent = 'もう一度'; $('startbox').classList.remove('hide'); turn = null; showTurn();
+}
+$('go').onclick = start;
+window.game = { get score() { return score; }, get log() { return log; }, get cards() { return cards; }, get done() { return score.me + score.mk === 8; }, start };
+</script>
+</body></html>
