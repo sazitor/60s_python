@@ -122,3 +122,25 @@ elif mode == 'full':
 elif mode == 'still':
     render_frames([int(x) for x in args[1].split(',')])
 log.close()
+
+# ---------- 連番画像を mp4 にまとめる（音なし）：-- video ----------
+if mode == 'video':
+    import glob
+    files = sorted(glob.glob(os.path.join(out, '*.jpg')))
+    vs = bpy.data.scenes.new('video'); vs.render.resolution_x, vs.render.resolution_y = 1080, 1920
+    vs.render.fps = 30; vs.frame_start = 1; vs.frame_end = len(files)
+    se = vs.sequence_editor_create()
+    coll = se.strips if hasattr(se, 'strips') else se.sequences
+    st = coll.new_image('frames', files[0], 1, 1)
+    for p in files[1:]: st.elements.append(os.path.basename(p))
+    st.frame_final_duration = len(files)
+    im = vs.render.image_settings
+    try: im.media_type = 'VIDEO'
+    except Exception: pass
+    im.file_format = 'FFMPEG'
+    vs.render.ffmpeg.format = 'MPEG4'; vs.render.ffmpeg.codec = 'H264'
+    vs.render.ffmpeg.constant_rate_factor = 'HIGH'; vs.render.ffmpeg.ffmpeg_preset = 'GOOD'
+    vs.render.filepath = os.path.join(HERE, 'mecha_eevee.mp4')
+    with bpy.context.temp_override(scene=vs):
+        bpy.ops.render.render(animation=True)
+    print('video ->', vs.render.filepath)
