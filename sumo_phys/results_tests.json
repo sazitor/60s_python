@@ -1,0 +1,89 @@
+{
+ "settings": {
+  "dt_s": 0.002,
+  "mu_wheel": 0.9,
+  "mu_body": 0.5,
+  "drive_force_limit": "1.0 × 重さ × g",
+  "engine": "MuJoCo 4.2.0"
+ },
+ "heavy": {
+  "mass_kg": 5562,
+  "com_height_m": 2.32,
+  "height_m": 4.5,
+  "vmax_setting_mps": 2.0,
+  "1_静止": {
+   "pass": true,
+   "max_tilt_deg": 0.0,
+   "moved_m": 0.0
+  },
+  "2_直進": {
+   "pass": true,
+   "time_to_3m_s": 2.29,
+   "top_speed_mps": 2.14,
+   "top_speed_kmh": 7.7,
+   "max_tilt_deg": 0.09,
+   "side_drift_m": 0.005,
+   "heading_change_deg": 0.05
+  },
+  "3_旋回": {
+   "pass": true,
+   "turned_deg_in_3s": 30.6,
+   "deg_per_s": 10.2,
+   "max_tilt_deg": 0.76,
+   "center_drift_m": 0.316
+  },
+  "4_急停止": {
+   "pass": true,
+   "speed_before_mps": 2.0,
+   "stop_distance_m": 1.6,
+   "max_tilt_deg": 0.05
+  },
+  "5_壁押し": {
+   "pass": true,
+   "push_force_N": 18196,
+   "push_force_per_weight": 0.334,
+   "max_tilt_deg": 5.88
+  },
+  "all_pass": true
+ },
+ "rival": {
+  "mass_kg": 1282,
+  "com_height_m": 2.05,
+  "height_m": 3.54,
+  "vmax_setting_mps": 4.5,
+  "1_静止": {
+   "pass": true,
+   "max_tilt_deg": 0.0,
+   "moved_m": 0.0
+  },
+  "2_直進": {
+   "pass": true,
+   "time_to_3m_s": 1.74,
+   "top_speed_mps": 4.55,
+   "top_speed_kmh": 16.4,
+   "max_tilt_deg": 0.08,
+   "side_drift_m": 0.0,
+   "heading_change_deg": 0.0
+  },
+  "3_旋回": {
+   "pass": true,
+   "turned_deg_in_3s": 161.3,
+   "deg_per_s": 53.8,
+   "max_tilt_deg": 5.9,
+   "center_drift_m": 1.412
+  },
+  "4_急停止": {
+   "pass": true,
+   "speed_before_mps": 4.5,
+   "stop_distance_m": 5.5,
+   "max_tilt_deg": 0.08
+  },
+  "5_壁押し": {
+   "pass": true,
+   "push_force_N": 2901,
+   "push_force_per_weight": 0.231,
+   "max_tilt_deg": 0.09
+  },
+  "all_pass": true
+ }
+}

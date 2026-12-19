@@ -1,0 +1,8 @@
+__pycache__/
+blender_rival/still/
+blender_rival/rival_f/
+blender_mecha/still/
+blender_mecha/frames*/
+*.wav
+*.mp3
+*.ogg
